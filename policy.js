@@ -1,14 +1,24 @@
-// SBI Life Smart Shield Plus, 111N150V01, Part C. Amounts are expressed in lakh.
-const policy = {
-  name: "SBI Life – Smart Shield Plus",
-  uin: "111N150V01",
-  version: "Saboot 1.1",
-  pdf: "assets/smart-shield-plus.pdf",
-  official: "https://www.sbilife.co.in/documents/d/sbil/policy-document-15",
-  brochure: "https://www.sbilife.co.in/documents/d/sbil/product-brochure-prospectus-15"
+// Each policy change creates a fresh document and an isolated simulator.
+const selectedUin=new URLSearchParams(location.search).get("uin") || SabootQA.original;
+const policy=SabootProducts[selectedUin];
+if (!Object.hasOwn(SabootProducts,selectedUin)) {
+  const home=location.pathname;
+  document.body.textContent="Unknown policy version. ";
+  const link=document.createElement("a");
+  link.href=home;
+  link.textContent="Open the policy selector";
+  document.body.append(link);
+  throw new Error("Unsupported policy");
+}
+const shieldPlan=policy.uin===SabootQA.original;
+const savings=policy.rate>0;
+const scenarios={
+  maturity:{label:"Maturity",day:"Maturity date",icon:"trend"},
+  loan:{label:"Policy loan",day:"Loan request date",icon:"file"},
+  waiting:{label:"Waiting period",day:"Risk start date",icon:"clock"},
+  premium:{label:"Missed payment",day:"Premium due date"}
 };
-
-const events = {
+const events = !shieldPlan ? (savings ? scenariosFor("maturity","loan","premium") : scenariosFor("waiting","premium")) : {
   marriage: {
     label: "Marriage", day: "Wedding date", after: "marriage", rate: 0.5, cap: 50, clause: "3.5.1",
     evidence: "Marriage certificate or a marriage invitation with a wedding photograph."
@@ -24,6 +34,7 @@ const events = {
   premium: { label: "Missed payment", day: "Premium due date" }
 };
 
+function scenariosFor(...keys) {return Object.fromEntries(keys.map(k=>[k,scenarios[k]]));}
 const options = {
   future: "Level Cover with Future Proofing Benefit",
   level: "Level Cover Benefit",
@@ -32,7 +43,7 @@ const options = {
 };
 const frequency = { monthly: "Monthly", half: "Half-yearly", yearly: "Yearly" };
 const defaults = {
-  event: "marriage", option: "future", amount: 100, date: "2026-03-01", months: 5,
+  event: Object.keys(events)[0], basis:5, year:"complete", cause:"other", option: "future", amount: 100, date: "2026-03-01", months: 5,
   loan: 40, days: 20, frequency: "monthly", history: "standard"
 };
 const histories = {
@@ -51,11 +62,20 @@ function addMonths(iso, offset) {
   return end;
 }
 function assumptions(s) {
+  if (s.event==="maturity") return "In force at maturity, insured survives. Input excludes extra premiums and explicitly collected taxes. No outstanding debt.";
+  if (s.event==="loan") return "Within policy term, surrender value already acquired. Use the amount confirmed by the insurer. Approval and interest terms apply.";
+  if (s.event==="waiting") return "In force, original risk start, before maturity. Assumes an admissible claim, subject to exclusions. The waiting period does not apply on revival.";
+  if (s.event==="premium" && savings) return "One unpaid renewal, previously in force. No revival. First-year payment history determines the outcome after grace.";
   if (s.event === "premium") return "Regular Pay, previously in force. One unpaid renewal, no revival. Check the actual payment status with the insurer.";
   return "Age 25 at issue. Regular Pay, 20 years from 1 Jan 2024, in force, no revival or earlier increases. " + histories[s.history] + ".";
 }
 function facts(s) {
   const event = events[s.event];
+  const header=[["Scenario",event.label],[event.day,dateLabel(isoDate(s.date))]];
+  if(s.event==="maturity" || s.event==="loan") return [...header,[s.event==="loan"?"Surrender value":"Eligible premiums paid",money(s.basis)]];
+  if(s.event==="waiting") return [...header,["Elapsed",s.days+" days"],["Cause",s.cause==="accident"?"Accident":"Non-accidental"]];
+  if(s.event==="premium" && !shieldPlan) return [...header,["Payment frequency",frequency[s.frequency]],["Overdue",s.days+" days"],
+    ...(savings?[["First year",yearOptions[s.year]]]:[])];
   const result = [
     ["Scenario",event.label], ["Original cover",money(s.amount)],
     [event.day,dateLabel(isoDate(s.date))]
@@ -71,19 +91,58 @@ function checkPremium(s) {
   checkDate.setUTCDate(checkDate.getUTCDate()+s.days);
   const boundary = grace === s.days;
   const inGrace = s.days < grace;
-  const status = boundary ? "Check the cutoff" : inGrace ? "In grace period" : "Policy lapsed";
-  const statement = boundary ? "Confirm the exact payment cutoff and posting time with SBI Life." :
+  const paidUp=savings && s.year==="complete" && s.days>grace;
+  const mapped=policy.topics?.grace;
+  const status = paidUp?"Reduced paid-up":boundary ? "Check the cutoff" : inGrace ? "In grace period" : "Policy lapsed";
+  const statement = paidUp?"At least the first full policy year was paid. Reduced benefits continue after grace. Confirm their value with SBI Life." : boundary ? "Confirm the exact payment cutoff and posting time with SBI Life." :
     inGrace ? "Cover continues during grace. An admissible death claim is reduced by the outstanding premium and any balance due up to the next policy anniversary." :
     "No benefits are payable while the policy is lapsed. Ask SBI Life about revival and confirm when cover resumes.";
   const description = frequency[s.frequency]+" payments have a "+grace+"-day grace period. This renewal is "+s.days+" days overdue on "+dateLabel(checkDate)+".";
   return {
-    status, tone: inGrace ? "good" : "warn", title:"Policy status", value:boundary ? "Check cutoff" : inGrace ? "In force" : "Lapsed",
-    delta: s.days+" days overdue", page:28, ref:"9.1–10.3",
+    status, tone: inGrace ? "good" : "warn", title:"Policy status", value:paidUp?"Paid-up":boundary ? "Check cutoff" : inGrace ? "In force" : "Lapsed",
+    delta: s.days+" days overdue", page:mapped?.page??28, ref:mapped?.ref??"9.1–10.3",
     rows:[["clock","Payment window",description],["shield","Effect on cover",statement]],
-    text:description+" "+statement, grace, allowed:inGrace
+    text:(shieldPlan?"":policy.label+" · "+policy.uin+". ")+description+" "+statement, grace, allowed:inGrace
   };
 }
+const yearOptions={complete:"First year paid in full",partial:"First year incomplete"};
+function planExample(s) {
+  const t=policy.topics[s.event];
+  const result={page:t.page,ref:t.ref,pages:t.pages,allowed:true,tone:"good"};
+  const date=dateLabel(isoDate(s.date));
+  let description;
+  if (s.event==="waiting") {
+    const edge=s.days===45;
+    const within=s.days<45;
+    const accident=s.cause==="accident";
+    const path=edge?"Check cutoff":within && !accident?"Premium basis":"Death cover";
+    result.title="Applicable rule";
+    result.value=path;
+    result.status=edge?"Boundary day":within?"Within 45 days":"After 45 days";
+    result.delta=s.days+" days from risk start";
+    result.allowed=!edge;
+    result.tone=edge?"warn":"good";
+    description="Risk starts on "+date+". On day "+s.days+" for "+(accident?"accidental":"non-accidental")+" death, "+
+      (edge?"confirm the exact cutoff with SBI Life.":within&&!accident?
+        "the waiting-period rule uses 100% of eligible premiums paid excluding taxes, without the death sum assured.":
+        "the death sum assured rules apply, subject to payment type and claim admissibility.");
+  } else {
+    const loan=s.event==="loan";
+    const rate=loan?50:policy.rate;
+    const value=money(Number((s.basis*rate/100).toFixed(4)));
+    result.title=loan?"Loan ceiling":"Maturity benefit";
+    result.value=value;
+    result.status=loan?"Subject to approval":"In-force example";
+    result.delta=rate+"% of "+money(s.basis);
+    description=loan?"For a surrender value of "+money(s.basis)+" on "+date+", the loan ceiling is "+value+". The insurer decides the amount.":
+      "At maturity on "+date+", "+rate+"% of "+money(s.basis)+" in eligible premiums gives "+value+" if the insured survives and the policy stays in force.";
+  }
+  result.rows=[["file","In this example",description],["shield","Policy conditions",t.copy[0]]];
+  result.text=policy.label+" · "+policy.uin+". "+description+" "+t.copy[0];
+  return result;
+}
 function evaluate(s) {
+  if (!shieldPlan && s.event!=="premium") return planExample(s);
   if (s.event === "premium") return checkPremium(s);
   const e = events[s.event];
   const requested = dateLabel(addMonths(s.date,s.months));
@@ -114,6 +173,7 @@ function evaluate(s) {
 // Re-evaluate a single changed input. The two branches are alternative
 // first requests and never successive changes to the same policy.
 function comparison(s) {
+  if (!shieldPlan && s.event!=="premium") return null;
   const other = {...s};
   if (s.event === "premium") {
     const grace = evaluate(s).grace;
@@ -144,6 +204,12 @@ function audit(s, draft) {
     .replace(/मुफ़्त|मुफ्त|बिना अतिरिक्त premium|muft|premium nahi badhega|premium नहीं बढ़ेगा/g,"free of charge")
     .replace(/तुरंत|उसी दिन|turant|usi din/g,"immediate")
     .replace(/चालू|सक्रिय|chalu/g,"active");
+  if (SabootQA.scope(input,policy.uin)===null) flag("UIN","The statement names a different or ambiguous plan. Check "+policy.label+" · "+policy.uin+".");
+  if(!shieldPlan) {
+    if(s.event==="premium") flag(r.ref,"Grace is "+r.grace+" days. "+r.rows[1][2]);
+    else flag(r.ref,r.rows[0][2]);
+    return {pass:false,issues};
+  }
   if (!input) flag(r.ref,"Enter a statement or use the scenario wording.");
   else if (s.event === "premium") {
     for (const match of lower.matchAll(/\b(\d+)[ -]*days?\b/g)) {

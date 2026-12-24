@@ -47,11 +47,21 @@ function toast(label) {
 let state={...defaults};
 let draft="";
 let currentCard=null;
-const storageKey="saboot.proof.v1";
+const storageKey="saboot.proof.v1"+(shieldPlan?"":"."+policy.uin);
+const selector=$("#product");
+for(const p of Object.values(SabootProducts)) selector.add(new Option(p.label,p.uin));
+selector.value=policy.uin;
+selector.onchange=()=>{
+  if(Object.hasOwn(SabootProducts,selector.value) && selector.value!==policy.uin)
+    location.assign("?uin="+selector.value+location.hash);
+};
+window.addEventListener("pageshow",()=>{selector.value=policy.uin;});
+$("#policy-id").textContent="SBI Life · UIN "+policy.uin;
+$("#version").textContent=policy.version+" · Independent prototype · UIN "+policy.uin;
 function loadCards() {
   try {
     return JSON.parse(localStorage.getItem(storageKey)||"[]").filter(c=>
-      typeof c?.id==="string" && typeof c?.result?.text==="string" &&
+      (c?.uin===policy.uin || (shieldPlan && c?.uin===undefined && !c?.result?.uin)) && typeof c?.id==="string" && typeof c?.result?.text==="string" &&
       Array.isArray(c.facts) && c.facts.length>=2 && c.facts.every(pair=>Array.isArray(pair) && pair.length===2));
   }
   catch { return []; }
@@ -77,8 +87,23 @@ function slider(name,title,min,max,step,start,end) {
 function drawInputs() {
   $(".out-actions").hidden=false;
   const premium=state.event==="premium";
+  $("#events").style.gridTemplateColumns="repeat("+Object.keys(events).length+",1fr)";
   $("#events").innerHTML=Object.entries(events).map(([key,event])=>
-    `<button data-event="${key}" aria-pressed="${state.event===key}">${icon(key)}${event.label}</button>`).join("");
+    `<button data-event="${key}" aria-pressed="${state.event===key}">${icon(event.icon||key)}${event.label}</button>`).join("");
+  if(!shieldPlan) {
+    const waiting=state.event==="waiting";
+    const loan=state.event==="loan";
+    const dateField=`<label class="field">${events[state.event].day}<input type="date" name="date" value="${state.date}" min="2025-01-01" max="2034-12-31" required></label>`;
+    if(premium && state.frequency==="yearly") state.year="complete";
+    $("#settings").innerHTML=(premium?selectField("frequency","Payment frequency",frequency)+
+      (savings?selectField("year","First policy year",state.frequency==="yearly"?{complete:yearOptions.complete}:yearOptions):""):
+      waiting?selectField("cause","Cause of death",{other:"Non-accidental",accident:"Accident"}):
+      slider("basis",loan?"Surrender value":"Eligible premiums paid",1,50,1,"₹1 lakh","₹50 lakh"))+
+      dateField+(premium||waiting?slider("days",waiting?"Days from risk start":"Payment overdue by",1,60,1,"1 day","60 days"):"");
+    $("#assumption-fields").innerHTML="<p id='assumption-copy'></p>";
+    refresh();
+    return;
+  }
   $("#settings").innerHTML=(premium ? selectField("frequency","Payment frequency",frequency) : selectField("option","Plan option",options))+
     slider("amount","Original cover",25,300,5,"₹25 lakh","₹3 crore")+
     (state.event==="house" ? slider("loan","Home loan amount",5,150,5,"₹5 lakh","₹1.5 crore") : "")+
@@ -104,7 +129,7 @@ function refresh() {
   const r=evaluate(state);
   $("#result").innerHTML=`
     <div class="hero">
-      <div class="art ${state.event}"></div>
+      <div class="art ${shieldPlan?state.event:"premium"}"></div>
       <div class="hero-copy">
         <span class="badge ${r.tone}">${icon(r.allowed?"check":"info")}${r.status}</span>
         <div class="caption">${r.title}</div>
@@ -141,6 +166,7 @@ $("#simulator").addEventListener("input",event=>{
   }
   state[el.name]=el.type==="range"?el.valueAsNumber:el.value;
   if (!$("input[type=date]").validity.valid) return;
+  if(savings && el.name==="frequency") return drawInputs();
   $(".out-actions").hidden=false;
   refresh();
 });
@@ -148,14 +174,32 @@ function pdfLink(page,brochure=false) {
   return `<a class="secondary" target="_blank" rel="noopener" href="${brochure?"assets/prospectus.pdf":policy.pdf}#page=${page}">${icon("file")}Open ${brochure?"prospectus":"policy"} · p. ${page}${icon("external")}</a>`;
 }
 function library() {
-  modal("Policy library",`<p>${policy.name} · UIN ${policy.uin}</p>
-    ${[["Policy wording","44 pages · Part C, pages 25–28",policy.official,25],["Product brochure","30 pages · Life events and plan eligibility",policy.brochure,4]].map(([title,detail,url,page],i)=>`
-    <div class="doc"><h3>${title}</h3><p>${detail}</p><div class="buttons">${pdfLink(page,i===1)}<a href="${url}" target="_blank" rel="noopener" class="link">SBI Life website ${icon("external")}</a></div></div>`).join("")}
-    <p>The simulator uses rules mapped to this policy version. Both PDFs are available offline.</p>`);
+  modal("Policy library",Object.values(SabootProducts).map(p=>
+    `<div class="doc"><h3>${p.name}</h3><p>UIN ${p.uin} · ${p.count} pages · ${Object.keys(SabootQA.catalogue(p.uin)).length} topics</p>
+    <div class="buttons">${p===policy?'<span class="badge good">Selected</span>':'<a class="secondary" href="?uin='+p.uin+'#ask">Select plan</a>'}
+    <a class="link" target="_blank" rel="noopener" href="${p.pdf}#page=${p.start}">Policy PDF ${icon("external")}</a>
+    <a class="link" target="_blank" rel="noopener" href="${p.official}">SBI Life website ${icon("external")}</a></div></div>`).join("")+
+    (shieldPlan?pdfLink(4,true):""));
+}
+
+function comparePlans() {
+  const rows=Object.values(SabootProducts).map(p=>{
+    const topics=SabootQA.catalogue(p.uin);
+    return `<div class="doc"><div class="row"><h3>${p.label}</h3>${p===policy?'<span class="badge good">Selected</span>':'<a class="link" href="?uin='+p.uin+'#ask">Select plan</a>'}</div>
+      <p>UIN ${p.uin}</p>${["maturity","loan"].map(key=>`<div class="clause"><b>${key==="loan"?"Policy loan":"Maturity"} · <a class="link" href="${p.pdf}#page=${topics[key].page}" target="_blank" rel="noopener">p. ${topics[key].page}</a></b><p>${topics[key].copy[0]}</p></div>`).join("")}</div>`;
+  });
+  modal("Compare policy rules",'<p>Check your schedule for the exact UIN. Each rule below links to its own policy document.</p>'+rows.join(""));
 }
 function evidence() {
   const r=evaluate(state);
   const e=events[state.event];
+  if (!shieldPlan) {
+    const t=policy.topics[state.event==="premium"?"grace":state.event];
+    modal("Policy clauses",`<p>${policy.name} · UIN ${policy.uin}</p>
+      <div class="clause"><b>Part C · ${r.ref}</b><p>${t.copy[0]}</p></div>
+      <p>${assumptions(state)}</p><div class="buttons">${t.pages.map(n=>pdfLink(n)).join("")}</div>`);
+    return;
+  }
   const list=state.event==="premium" ? [
     ["9.1–9.3","Monthly premiums have 15 days of grace. Yearly and half-yearly premiums have 30 days."],
     ["9.4","The policy stays in force during grace. Outstanding and applicable balance premiums are recovered from an admissible death claim."],
@@ -174,6 +218,9 @@ function factList(entries) {
   return `<dl>${entries.map(([label,value])=>`<div><dt>${escapeHTML(label)}</dt><dd>${escapeHTML(value)}</dd></div>`).join("")}</dl>`;
 }
 function exampleDraft() {
+  if(state.event==="loan") return "I can borrow my full surrender value immediately, interest free.";
+  if(state.event==="waiting") return "Full death cover is guaranteed from day one for every cause.";
+  if(state.event==="maturity") return "The maturity benefit is a guaranteed annual return on all payments including tax.";
   if (state.event==="premium") return "You’re always covered for 60 days after a missed premium, with no deductions.";
   const trigger = {marriage:"get married",child:"have your first child",house:"buy a home"}[state.event];
   return "Your cover automatically increases to "+money(state.amount*1.5)+" as soon as you "+trigger+", at the same premium.";
@@ -228,6 +275,7 @@ function saveCard() {
   storeCard(card);
 }
 function storeCard(card) {
+  card.uin=policy.uin;
   cards=[card,...cards];
   persist();
   showProof(card);
@@ -336,9 +384,9 @@ async function copyCard() {
 }
 const pages={
   ask:["Ask Saboot","Get a clause-backed explanation in English, Hindi or Hinglish."],
-  simulator:["What-if simulator","See how life events could change your insurance cover."],
+  simulator:["What-if simulator",shieldPlan?"See how life events could change your insurance cover.":savings?"Explore maturity benefits, borrowing limits and missed payments.":"Explore the waiting period and missed premium rules."],
   governance:["AI governance","Check an AI or adviser statement against your current scenario."],
-  cards:["Proof cards","Revisit the scenarios and policy evidence saved in this browser."]
+  cards:["Proof cards","Saved for "+policy.label+" in this browser. Switch plans to see other cards."]
 };
 function route() {
   const key=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):"ask";
@@ -370,13 +418,13 @@ function reset() {
 const actions={
   compare:compareDates,
   swap:()=>{state=comparison(state).other;dialog.close();drawInputs();},
-  library, evidence, reset, save:saveCard, print:()=>window.print(), download:downloadCard, copy:copyCard,
+  library, comparePlans, evidence, reset, save:saveCard, print:()=>window.print(), download:downloadCard, copy:copyCard,
   close:()=>dialog.close(),
   review:()=>changePage("governance"),
   edit:()=>changePage("simulator"),
   correct:()=>{ $("#draft").value=evaluate(state).text; checkDraft(); },
   example:()=>{ $("#draft").value=exampleDraft(); checkDraft(); },
-  help:()=>modal("About Saboot",`<p>Explore one fictional SBI Life Smart Shield Plus policy. Change an event, timing or plan option to see what affects the result.</p>
+  help:()=>modal("About Saboot",`<p>Select an SBI Life product by UIN. Each plan has separate clauses, fictional scenarios and saved cards. Change an event, timing or plan option to see what affects the result.</p>
     <h3>What does the check cover?</h3><p>The rule engine checks common wording risks and only releases its own scenario text. It cannot interpret every sentence or approve claims.</p>
     <h3>Where does my data go?</h3><p>Online questions go to Amazon Bedrock. Avoid personal details. Simulation and adviser checks run locally. Cards stay in this browser until deleted or browser data is cleared.</p>${action("library","Open policy library","book")}`),
   remove:()=>{

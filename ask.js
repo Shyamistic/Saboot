@@ -1,10 +1,20 @@
-const suggestions = [
+const suggestions = shieldPlan ? [
   ["marriage", "Shaadi ke baad cover automatically badhega?"],
   ["premium", "मासिक प्रीमियम की ग्रेस अवधि कितनी है?"],
   ["house", "How much can my cover grow if I buy a home?"],
   ["child", "Can I increase my cover after adopting a child?"]
+] : [
+  ["trend","Maturity par kitna paisa milega?"],
+  ["file","क्या पॉलिसी पर लोन मिल सकता है?"],
+  ["premium","What if my monthly premium is 20 days overdue?"],
+  policy.topics.waiting?["clock","How long is the waiting period?"]:
+    policy.topics.income?["calendar","How does Guaranteed Income work?"]:["shield","How can I revive a lapsed policy?"]
 ];
-const followUps = {
+const followUps = !shieldPlan ? {
+  en:["Is there a maturity benefit?","Can I borrow against my policy?"],
+  hi:["मैच्योरिटी पर क्या मिलेगा?","क्या पॉलिसी पर लोन मिल सकता है?"],
+  mix:["Maturity par kitna paisa milega?","Policy loan milta hai kya?"]
+} : {
   en:["Does marriage automatically increase cover?", "How long is monthly premium grace?"],
   hi:["क्या शादी के बाद कवर अपने आप बढ़ता है?", "मासिक प्रीमियम की मोहलत कितनी है?"],
   mix:["Shaadi ke baad cover khud badhega kya?", "Monthly premium ka grace kitna hai?"]
@@ -20,15 +30,15 @@ let busy = false;
 
 function welcome() {
   answerPane.innerHTML = `<div class="welcome">
-    <div class="art marriage"></div>
+    <div class="art ${shieldPlan?"marriage":"premium"}"></div>
     <h2>What would you like to know?</h2>
-    <p>Ask about a benefit, deadline or condition in Smart Shield Plus.</p></div>
+    <p>Ask about a benefit, deadline or condition in ${policy.label}.</p></div>
     <div class="prompts">${suggestions.map(([symbol,label],i)=>`<button data-question="${i}">${icon(symbol)}<span>${label}</span>${icon("arrow")}</button>`).join("")}</div>`;
   sources.innerHTML = `<div class="row"><h2>Policy source</h2>${icon("book")}</div>
-    <div class="source-doc">${icon("file")}<div><strong>${policy.name}</strong><p>UIN ${policy.uin} · 44 pages</p></div></div>
-    ${pdfLink(25)}
+    <div class="source-doc">${icon("file")}<div><strong>${policy.name}</strong><p>UIN ${policy.uin} · ${policy.count} pages</p></div></div>
+    <div class="buttons">${pdfLink(policy.start)}${action("comparePlans","Compare policy rules","sliders","link")}</div>
     <hr><h3>How answers are checked</h3>
-    <ol class="steps"><li>Identify one policy topic in your question.</li>
+    <ol class="steps"><li>Check the product and UIN, then identify one topic.</li>
     <li>Match it to the document page and clause.</li>
     <li>Show the supported wording or refer the question for review.</li></ol>
     <p class="note">For amounts and dates, use the simulator to check a specific example.</p>`;
@@ -38,7 +48,7 @@ async function connect() {
     try {
       const response=await fetch("/api/status",{signal:AbortSignal.timeout(3000)});
       const status=await response.json();
-      endpoint=response.ok && status.uin===policy.uin;
+      endpoint=response.ok && status.uins?.includes(policy.uin);
       if(endpoint) {
         $("#connection").textContent="Amazon Nova · "+status.region;
         const route=status.model.startsWith("apac.")?" via the APAC inference profile":"";
@@ -71,7 +81,7 @@ function displayAnswer(input,result) {
     <div class="buttons">${result.pages.map(page=>pdfLink(page)).join("")}</div>
     <hr><h3>Governance check</h3>
     <p class="checkline">${icon("check")} ${result.source==="nova"?"Nova and local rules agree":"Local topic matched"}</p>
-    <p class="checkline">${icon("check")} Policy page and clause mapped</p>
+    <p class="checkline">${icon("check")} ${result.source==="nova"?"PDF excerpt verified for "+policy.uin:"Policy page and clause mapped"}</p>
     <p class="checkline">${icon("check")} Controlled wording used</p>
     <p class="note">Check the original wording and your schedule for individual eligibility.</p>`
     :`<h2>Answer withheld</h2><p class="wording">Try a narrower question. Only a single supported clause match can produce a proof card.</p>
@@ -79,7 +89,7 @@ function displayAnswer(input,result) {
       <div class="buttons">${action("library","Browse policy library","book")}</div>`;
 }
 function offlineAnswer(q,lang) {
-  return {...SabootQA.render(q,lang),source:"local"};
+  return {...SabootQA.render(q,lang,undefined,policy.uin),source:"local"};
 }
 function blockPrivate(input) {
   if (!SabootQA.sensitive(input)) return false;
@@ -95,6 +105,13 @@ function blockPrivate(input) {
   question.focus();
   return true;
 }
+async function verifiedExcerpt(result) {
+  if(result.source!=="nova" || typeof result.excerpt!=="string" || result.uin!==policy.uin) return false;
+  const bytes=new TextEncoder().encode(result.excerpt);
+  const digest=await crypto.subtle.digest("SHA-256",bytes);
+  const hex=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,"0")).join("");
+  return hex===SabootEvidence[policy.uin][result.id];
+}
 async function submitQuestion(input) {
   if (busy || !input || blockPrivate(input)) return;
   const language=$("#locale").value;
@@ -104,8 +121,9 @@ async function submitQuestion(input) {
   $("#send").textContent="Checking…";
   question.disabled=true;
   $("#locale").disabled=true;
+  selector.disabled=true;
   answerPane.innerHTML=`<div class="bubble">${escapeHTML(input)}</div><p class="checking">Checking policy clauses…</p>`;
-  sources.innerHTML="<h2>Policy source</h2><p class='wording'>SBI Life – Smart Shield Plus · 111N150V01</p>";
+  sources.innerHTML="<h2>Policy source</h2><p class='wording'>"+policy.name+" · "+policy.uin+"</p>";
   let allowLocal=false;
   try {
     let result;
@@ -113,7 +131,7 @@ async function submitQuestion(input) {
       allowLocal=true;
       const response=await fetch("/api/ask",{
         method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({question:input,language}),signal:AbortSignal.timeout(20000)
+        body:JSON.stringify({question:input,language,uin:policy.uin}),signal:AbortSignal.timeout(20000)
       });
       allowLocal=response.status===429 || response.status===503;
       if (allowLocal) throw new Error("Nova is busy or the demo limit was reached. Try the local guide or come back later.");
@@ -122,13 +140,13 @@ async function submitQuestion(input) {
     } else result=offlineAnswer(input,language);
     // Discard any server prose that differs from the pinned browser catalogue.
     if(result.status==="supported") {
-      const expected=SabootQA.render(input,language);
-      if(expected.status!=="supported" || (endpoint && (result.source!=="nova" || typeof result.excerpt!=="string")) ||
-         expected.id!==result.id || expected.page!==result.page || expected.text!==result.text) {
+      const expected=SabootQA.render(input,language,undefined,policy.uin);
+      if(expected.status!=="supported" || (endpoint && !(await verifiedExcerpt(result))) ||
+         result.uin!==policy.uin || expected.id!==result.id || expected.page!==result.page || expected.text!==result.text) {
         throw new Error("The answer failed the local policy check.");
       }
       result={...expected,source:result.source,excerpt:result.excerpt};
-    } else result={...SabootQA.render("",SabootQA.locale(input,language)),source:result.source};
+    } else result={...SabootQA.render(input,language,{topic:"other"},policy.uin),source:result.source};
     displayAnswer(input,result);
     question.value="";
   } catch(error) {
@@ -141,6 +159,7 @@ async function submitQuestion(input) {
     $("#send").innerHTML="Ask Saboot "+icon("arrow");
     question.disabled=false;
     $("#locale").disabled=false;
+    selector.disabled=false;
   }
 }
 actions.proofAnswer=()=>{

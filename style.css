@@ -281,3 +281,12 @@ dd,.collection p,#proof{overflow-wrap:anywhere}
   dialog::backdrop{background:white;backdrop-filter:none}
   #proof a:after{content:attr(href);font-size:11px}
 }
+
+.policy-picker{position:relative;background:white;border:1px solid #cbd8ef;border-radius:13px;box-shadow:0 2px 6px #10285307;min-width:275px;max-width:100%}
+.policy-picker span{position:absolute;top:9px;left:15px;pointer-events:none;font-size:12px;color:#46648d;font-weight:500}
+.policy-picker select{margin:0;border:none;appearance:none;padding:26px 42px 10px 15px;background:transparent;color:#153873;font-size:16px;font-weight:700;cursor:pointer;width:100%}
+.policy-picker .icon{position:absolute;right:14px;top:20px;color:var(--blue);pointer-events:none}
+.policy-picker:hover,.policy-picker:focus-within{border-color:#7398eb}
+.doc a.secondary{display:inline-flex;align-items:center;text-decoration:none}
+.doc .clause b .link{font-size:inherit;display:inline;padding:0}
+@media(max-width:600px){.policy-picker{min-width:0;width:100%}.policy-picker select{font-size:15px}}

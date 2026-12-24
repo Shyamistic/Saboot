@@ -7,10 +7,11 @@ import { service } from "../service.mjs";
 import { releaseAnswer } from "../grounding.mjs";
 
 const {audit,defaults,evaluate}=runInNewContext(
-  readFileSync(new URL("../policy.js",import.meta.url),"utf8")+";({audit,defaults,evaluate})"
+  readFileSync(new URL("../policy.js",import.meta.url),"utf8")+";({audit,defaults,evaluate})",
+  {SabootQA:qa,SabootProducts:qa.products,location:{search:""},URLSearchParams}
 );
 const request=(question,extras={})=>({method:"POST",path:"/api/ask",origin:"https://demo.example",
-  headers:{"content-type":"application/json"},body:JSON.stringify({question,language:"auto"}),...extras});
+  headers:{"content-type":"application/json"},body:JSON.stringify({question,language:"auto",uin:qa.original}),...extras});
 
 test("sensitive, invalid and ambiguous requests spend zero model calls",async()=>{
   let count=0;
