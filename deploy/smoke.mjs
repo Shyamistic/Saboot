@@ -67,8 +67,11 @@ if(process.argv[3]==="new") cases.length=0;
 if(process.argv[3]!=="original") for(const [uin,items] of plans) {
   for(const [question,id] of items) cases.push([question,id,uin]);
 }
+const selected=process.argv[3]==="guards" ? cases.filter(([,id])=>["private","refer"].includes(id)) : cases;
 let failures=0;
-for(const [question,id,uin=qa.original] of cases) {
+for(const [question,id,uin=qa.original] of selected) {
+  // Leave room under the shared API Gateway limit, including for fast local referrals.
+  await new Promise(resolve=>setTimeout(resolve,300));
   try {
     const resp=await fetch(base+"/api/ask",{method:"POST",headers:{"content-type":"application/json",origin:base},
       body:JSON.stringify({question,language:"auto",uin}),signal:AbortSignal.timeout(22000)});
@@ -93,4 +96,4 @@ for(const [question,id,uin=qa.original] of cases) {
   }
 }
 assert.equal(failures,0);
-console.log("All four PDFs and",cases.length,"checks passed.");
+console.log("All four PDFs and",selected.length,"checks passed.");

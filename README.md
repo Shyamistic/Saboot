@@ -62,7 +62,7 @@ The public demo serves fictional scenarios over HTTPS through API Gateway and La
 
 5. Switch to Smart Platina Plus, simulate ₹5 lakh in eligible premiums at maturity and save the card. Switch to Smart Swadhan Supreme and try the same inputs. Check the difference and ask about Saral Jeevan Bima while still on the Swadhan plan. The mismatched question should be withheld.
 
-Run `node deploy/smoke.mjs <origin>` for four hosted PDF comparisons and 35 API cases. For the local server, use the third argument `original` or `new` to split the run and allow a minute between batches to respect the local limit. Run `node test/browser.mjs <origin>` with Chrome installed for the responsive browser walkthrough. Run `node test/plans-browser.mjs <origin>` to check all four products and simulate a substituted passage. Omit the origin on this last command for offline browser testing. The hosted commands make live calls and consume part of the allowance. Use `npm test` for offline checks.
+Run `node deploy/smoke.mjs <origin>` for four hosted PDF comparisons and 35 API cases. Use the third argument `guards` for the nine refusal and privacy checks alone. Run the API and browser suites consecutively to avoid the shared gateway throttle. For the local server, use the third argument `original` or `new` to split the run and allow a minute between batches to respect the local limit. Run `node test/browser.mjs <origin>` with Chrome installed for the responsive browser walkthrough. Run `node test/plans-browser.mjs <origin>` to check all four products and simulate a substituted passage. Omit the origin on this last command for offline browser testing. The hosted commands make live calls and consume part of the allowance. Use `npm test` for offline checks.
 
 ## AWS release
 
