@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import qa from "./answers.js";
 
 const expected = "d68dde058962d0ba31e67ef09b68d1d31a9a5fede77964038e3f1025609c649b";
@@ -29,7 +28,15 @@ export function passage(pages, id) {
   const from = text.indexOf(start);
   const to = text.indexOf(end, from + start.length);
   if (from < 0 || to <= from || to - from > 400) throw new Error("Missing source for " + id);
-  return text.slice(from, to).trim();
+  const primary=text.slice(from, to).trim();
+  // Pair the amount or deadline with the actual condition that limits it.
+  const condition=["marriage","house","child"].includes(id)
+    ? ["3.9. It is Your","3.11."] : id==="grace" ? ["9.4. Your Policy","9.6."] : null;
+  if (!condition) return primary;
+  const next=text.indexOf(condition[0],to);
+  const endCondition=text.indexOf(condition[1],next);
+  if (next<0 || endCondition<=next || endCondition-next>650) throw new Error("Missing condition for "+id);
+  return primary+" […] "+text.slice(next,endCondition).trim();
 }
 const anchors = {
   24: ["Premium Frequency", "partial payment"],
@@ -41,32 +48,39 @@ const anchors = {
   31: ["Exclusions for Better Half", "Death Claim"]
 };
 
-export async function readPolicy(file = new URL("./assets/smart-shield-plus.pdf", import.meta.url)) {
+export async function readPolicy(file = new URL("./assets/smart-shield-plus.pdf", import.meta.url), extracted) {
   const bytes = await readFile(file);
   if (createHash("sha256").update(bytes).digest("hex") !== expected) {
     throw new Error("Policy version mismatch. Review the new PDF and mappings before serving answers.");
   }
+  const pages=extracted || await extractPages(bytes);
+  for (const [number, checks] of Object.entries(anchors)) {
+    const compact=pages[number].replace(/\s/g,"").toLowerCase();
+    for (const term of ["111N150V01", ...checks]) {
+      if (!compact.includes(term.replace(/\s/g, "").toLowerCase())) {
+        throw new Error("Policy text missing on page " + number + " for " + term);
+      }
+    }
+  }
+  for (const id of Object.keys(qa.topics)) passage(pages,id);
+  return Object.freeze(pages);
+}
+async function extractPages(bytes) {
+  const {getDocument}=await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = getDocument({data: new Uint8Array(bytes), verbosity: 0});
   const pdf = await task.promise;
   const pages = {};
   try {
-    for (const [number, checks] of Object.entries(anchors)) {
+    for (const number of Object.keys(anchors)) {
       const page = await pdf.getPage(Number(number));
       const content = await page.getTextContent();
       const text = content.items.map(item => item.str).join(" ").replace(/\s+/g, " ");
-      const compact = text.replace(/\s/g, "").toLowerCase();
-      for (const term of ["111N150V01", ...checks]) {
-        if (!compact.includes(term.replace(/\s/g, "").toLowerCase())) {
-          throw new Error("Policy text missing on page " + number + " for " + term);
-        }
-      }
       pages[number] = text;
     }
   } finally {
     await task.destroy();
   }
-  for (const id of Object.keys(qa.topics)) passage(pages,id);
-  return Object.freeze(pages);
+  return pages;
 }
 
 const catalogue = Object.entries(qa.topics).map(([id,t]) =>
@@ -100,7 +114,7 @@ export function novaInput(question, pages, modelId) {
 export function releaseAnswer(question, language, response) {
   const content = response?.output?.message?.content;
   let proposal;
-  if (response?.stopReason === "end_turn" && content?.length === 1 && typeof content[0].text === "string") {
+  if (response?.stopReason === "end_turn" && Array.isArray(content) && content.length === 1 && typeof content[0]?.text === "string" && Object.keys(content[0]).length === 1) {
     try { proposal = JSON.parse(content[0].text); } catch { /* Unstructured output is withheld. */ }
   }
   const valid = proposal && typeof proposal.topic === "string" && Number.isInteger(proposal.page)
