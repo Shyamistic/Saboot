@@ -4,6 +4,11 @@ const suggestions = [
   ["house", "How much can my cover grow if I buy a home?"],
   ["child", "Can I increase my cover after adopting a child?"]
 ];
+const followUps = {
+  en:["Does marriage automatically increase cover?", "How long is monthly premium grace?"],
+  hi:["क्या शादी के बाद कवर अपने आप बढ़ता है?", "मासिक प्रीमियम की मोहलत कितनी है?"],
+  mix:["Shaadi ke baad cover khud badhega kya?", "Monthly premium ka grace kitna hai?"]
+};
 const answerPane = $("#exchange");
 const sources = $("#sources");
 const question = $("#question");
@@ -43,7 +48,7 @@ async function connect() {
   }
   if (!endpoint) {
     $("#connection").textContent="Local policy guide";
-    $("#privacy").textContent="Offline mode uses local rules. Run npm start and open the local server for Amazon Nova.";
+    $("#privacy").textContent="Local mode uses the built-in policy guide. Questions stay in this browser.";
   }
   $("#send").disabled=false;
 }
@@ -51,13 +56,13 @@ async function connect() {
 function displayAnswer(input,result) {
   const supported=result.status==="supported";
   const source=result.source==="nova"?"Amazon Nova + policy rules":"Local policy rules";
-  last=supported?{input,result,source}:null;
+  last=supported?{result,source}:null;
   answerPane.innerHTML=`<div class="bubble">${escapeHTML(input)}</div>
     <span class="badge ${supported?"good":"warn"}">${icon(supported?"check":"info")}${supported?"Clause matched":"Needs clarification"}</span>
     <p class="reply" lang="${result.lang==="hi"?"hi":"en"}">${escapeHTML(result.text)}</p>
     <p class="note">${source} · General policy explanation</p>
     <div class="buttons">${supported?action("proofAnswer","Save proof card","cards"):""}
-      ${result.event?action("tryEvent","Try in simulator","sliders","link"):""}
+      ${result.event?action("tryEvent",result.inputs?"Try this timing":"Try a sample scenario","sliders","link"):""}
       ${action("restart","Start over","reset","link")}</div>`;
   sources.innerHTML=supported?`<div class="row"><h2>Answer evidence</h2>${icon("book")}</div>
     <div class="source-doc">${icon("file")}<div><strong>${policy.name}</strong><p>UIN ${policy.uin}</p></div></div>
@@ -69,35 +74,57 @@ function displayAnswer(input,result) {
     <p class="checkline">${icon("check")} Policy page and clause mapped</p>
     <p class="checkline">${icon("check")} Controlled wording used</p>
     <p class="note">Check the original wording and your schedule for individual eligibility.</p>`
-    :`<h2>Answer withheld</h2><p class="wording">There was no single supported match. Try one question about a life event, premium, claim documents or plan option.</p>${action("library","Browse policy library","book")}`;
+    :`<h2>Answer withheld</h2><p class="wording">Try a narrower question. Only a single supported clause match can produce a proof card.</p>
+      <div class="prompts">${followUps[result.lang].map(q=>`<button data-retry="${escapeHTML(q)}">${icon("chat")}<span>${escapeHTML(q)}</span>${icon("arrow")}</button>`).join("")}</div>
+      <div class="buttons">${action("library","Browse policy library","book")}</div>`;
 }
 function offlineAnswer(q,lang) {
   return {...SabootQA.render(q,lang),source:"local"};
 }
+function blockPrivate(input) {
+  if (!SabootQA.sensitive(input)) return false;
+  last=null;
+  const lang=SabootQA.locale(input,$("#locale").value);
+  const warning={
+    en:"Remove phone numbers, email addresses and identifiers before asking. This question was not submitted.",
+    hi:"सवाल नहीं भेजा गया। कृपया फ़ोन, ईमेल और पहचान नंबर हटाएँ।",
+    mix:"Sawaal nahi bheja gaya. Phone, email aur ID number hata kar dobara poochhein."
+  };
+  welcome();
+  answerPane.innerHTML='<p class="wording" role="alert">'+warning[lang]+'</p>';
+  question.focus();
+  return true;
+}
 async function submitQuestion(input) {
-  if (busy || !input) return;
+  if (busy || !input || blockPrivate(input)) return;
   const language=$("#locale").value;
   last=null;
   busy=true;
   $("#send").disabled=true;
   $("#send").textContent="Checking…";
   question.disabled=true;
+  $("#locale").disabled=true;
   answerPane.innerHTML=`<div class="bubble">${escapeHTML(input)}</div><p class="checking">Checking policy clauses…</p>`;
   sources.innerHTML="<h2>Policy source</h2><p class='wording'>SBI Life – Smart Shield Plus · 111N150V01</p>";
+  let allowLocal=false;
   try {
     let result;
     if (endpoint) {
+      allowLocal=true;
       const response=await fetch("/api/ask",{
         method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({question:input,language}),signal:AbortSignal.timeout(20000)
       });
+      allowLocal=response.status===429 || response.status===503;
+      if (allowLocal) throw new Error("Nova is busy or the demo limit was reached. Try the local guide or come back later.");
+      if (!response.ok) throw new Error("This question could not be checked. Please rephrase it.");
       result=await response.json();
-      if(!response.ok) throw new Error(result.error);
     } else result=offlineAnswer(input,language);
     // Discard any server prose that differs from the pinned browser catalogue.
     if(result.status==="supported") {
       const expected=SabootQA.render(input,language);
-      if(expected.id!==result.id || expected.page!==result.page || expected.text!==result.text) {
+      if(expected.status!=="supported" || (endpoint && (result.source!=="nova" || typeof result.excerpt!=="string")) ||
+         expected.id!==result.id || expected.page!==result.page || expected.text!==result.text) {
         throw new Error("The answer failed the local policy check.");
       }
       result={...expected,source:result.source,excerpt:result.excerpt};
@@ -107,20 +134,21 @@ async function submitQuestion(input) {
   } catch(error) {
     question.value=input;
     answerPane.innerHTML=`<h3>Answer unavailable</h3><p class="wording" role="alert">${escapeHTML(error.message)}</p>
-      <div class="buttons">${action("useOffline","Check locally","book")}${action("restart","Start over","reset","link")}</div>`;
+      <div class="buttons">${allowLocal?action("useOffline","Check locally","book"):""}${action("restart","Start over","reset","link")}</div>`;
   } finally {
     busy=false;
     $("#send").disabled=false;
     $("#send").innerHTML="Ask Saboot "+icon("arrow");
     question.disabled=false;
+    $("#locale").disabled=false;
   }
 }
 actions.proofAnswer=()=>{
   if(!last) return;
-  const {input,result,source}=last;
+  const {result,source}=last;
   storeCard({id:crypto.randomUUID(),created:new Date().toISOString(),
     result:{...result,status:"Policy explanation",title:"Topic",value:result.title},
-    facts:[["Topic",result.title],["Language",{en:"English",hi:"हिन्दी",mix:"Hinglish"}[result.lang]],["Question",input]],
+    facts:[["Topic",result.title],["Language",{en:"English",hi:"हिन्दी",mix:"Hinglish"}[result.lang]]],
     notes:"General wording only. Check the schedule and applicable conditions.",version:policy.version,
     check:source+" · Clause matched"});
 };
@@ -134,10 +162,16 @@ actions.tryEvent=()=>{
 actions.restart=()=>{last=null; question.value=""; welcome(); question.focus();};
 actions.useOffline=()=>{
   const q=question.value.trim();
-  if(!q) return;
+  if(!q || blockPrivate(q)) return;
   displayAnswer(q,offlineAnswer(q,$("#locale").value));
   question.value="";
 };
+sources.addEventListener("click",event=>{
+  const retry=event.target.closest("[data-retry]");
+  if (!retry || busy) return;
+  submitQuestion(retry.dataset.retry);
+  answerPane.scrollIntoView({block:"start"});
+});
 answerPane.addEventListener("click",event=>{
   const choice=event.target.closest("[data-question]");
   if(choice && !$("#send").disabled) submitQuestion(suggestions[choice.dataset.question][1]);

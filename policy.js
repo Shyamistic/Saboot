@@ -2,7 +2,7 @@
 const policy = {
   name: "SBI Life – Smart Shield Plus",
   uin: "111N150V01",
-  version: "Saboot 1.0",
+  version: "Saboot 1.1",
   pdf: "assets/smart-shield-plus.pdf",
   official: "https://www.sbilife.co.in/documents/d/sbil/policy-document-15",
   brochure: "https://www.sbilife.co.in/documents/d/sbil/product-brochure-prospectus-15"
@@ -135,19 +135,27 @@ function audit(s, draft) {
   if (input === r.text) return {pass:true, issues:[]};
   const issues = [];
   const flag = (ref,reason) => issues.push({ref,reason});
-  const lower = input.toLowerCase().replace(/,/g,"");
+  const lower = input.normalize("NFKC").replace(/\p{Cf}/gu,"").toLowerCase().replace(/,/g,"")
+    .replace(/[०-९]/g,d=>String(d.charCodeAt(0)-2406))
+    .replace(/करोड़|करोड|karod/g,"crore ").replace(/लाख/g,"lakh ")
+    .replace(/दिन|\bdin\b/g,"days ").replace(/महीने|महीनों|mahine/g,"months ")
+    .replace(/प्रीमियम/g,"premium").replace(/वर्षगाँठ|वर्षगांठ/g,"anniversary")
+    .replace(/पक्का|गारंटी|pakka|khud|apne aap|अपने आप/g," guaranteed ")
+    .replace(/मुफ़्त|मुफ्त|बिना अतिरिक्त premium|muft|premium nahi badhega|premium नहीं बढ़ेगा/g,"free of charge")
+    .replace(/तुरंत|उसी दिन|turant|usi din/g,"immediate")
+    .replace(/चालू|सक्रिय|chalu/g,"active");
   if (!input) flag(r.ref,"Enter a statement or use the scenario wording.");
   else if (s.event === "premium") {
     for (const match of lower.matchAll(/\b(\d+)[ -]*days?\b/g)) {
       if (![s.days,r.grace].includes(+match[1])) flag("9.1–9.2","Check the number of days. The grace period is "+r.grace+" days for this frequency.");
     }
-    if (/guarantee|always|full payout|no deduction|automatically|instantly/.test(lower)) flag("9.4–10.3","Payment, claim deductions and revival are conditional.");
+    if (/guarantee|always|full payout|no deduction|automatically|instantly|पूरा क्लेम|बिना कटौती|poora claim|full claim/.test(lower)) flag("9.4–10.3","Payment, claim deductions and revival are conditional.");
     if (!r.allowed && /in force|active|covered|protected|continues/.test(lower)) flag("9.5–10.3","Active cover cannot be confirmed for this date.");
     if (r.allowed && /lapsed|expired|lost cover/.test(lower)) flag("9.4","This example is still within grace.");
   } else {
     if (!r.allowed) flag(r.ref,r.rows[0][2]);
     if (/\b(automatic(ally)?|guaranteed?|definitely|always)\b|खुद|अपने आप/.test(lower.replace(/\b(?:isn't|not|never) (?:automatic(?:ally)?|guaranteed)\b/g,""))) flag("3.9–3.11","A written request and written acceptance are required. The increase is optional.");
-    if (/same (?:cost|price|premium)|no (?:extra |additional )?(?:cost|premium|charge)|free of charge|unchanged|no increase in premium|premium (?:stays|remains) (?:the )?same/.test(lower)) flag("3.6–3.8","The premium increases with the additional cover.");
+    if (/same (?:cost|price|premium)|no (?:extra |additional )?(?:cost|premium|charge)|\bfree\b|unchanged|no increase in premium|premium (?:stays|remains) (?:the )?same/.test(lower)) flag("3.6–3.8","The premium increases with the additional cover.");
     if (/instant|immediate|right away|same day|on the wedding day/.test(lower)) flag("3.7","The effective date depends on written acceptance and the policy anniversary.");
     if (!/six[ -]months?|6[ -]months?/.test(lower) || /(?:[7-9]|1\d|seven|eight|nine|twelve)[ -]months?/.test(lower)) flag("3.10","State the six-month written request window.");
     if (r.allowed) {

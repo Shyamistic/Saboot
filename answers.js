@@ -15,7 +15,7 @@ const SabootQA = (() => {
     },
     child: {
       title: "Birth or adoption", page: 26, ref: "3.5.2–3.5.3, 3.5.5, 3.6–3.12", event: "child",
-      match: /child|baby|birth|adopt|bacc?h|bach[ae]|twins|बच्च|संतान|जन्म|गोद|जुड़व|g[oa]d lena|g[oa]d li/,
+      match: /child|baby|\bbirth\b|adopt|\bbacc?h(?:ch)?(?:a|e|on?)\b|twins|बच्च|संतान|जन्म|गोद|जुड़व|g[oa]d lena|g[oa]d li/,
       copy: [
         "For the first and second child, live birth or adoption can each qualify for 25% of the original cover, up to ₹25 lakh per child. A multiple birth allows at most two increases. Provide a birth or adoption certificate.",
         "पहले और दूसरे बच्चे के जीवित जन्म या गोद लेने पर मूल राशि का 25%, प्रति बच्चा अधिकतम ₹25 लाख, बढ़ाने का अनुरोध कर सकते हैं। एक साथ कई बच्चे होने पर भी अधिकतम दो बढ़ोतरी मिल सकती हैं। जन्म या गोद लेने का प्रमाणपत्र दें।",
@@ -42,7 +42,7 @@ const SabootQA = (() => {
     },
     increasing: {
       title: "Increasing Cover", page: 25, ref: "2.1–2.3",
-      match: /increasing cover|annual increase|every year|har saal|हर साल|इन्क्रीज़िंग|सालाना बढ़|हर वर्ष|5\s*%/,
+      match: /increasing cover|annual increase|every year|har saal|हर साल|इन्क्रीज़िंग|सालाना बढ़|हर वर्ष|\b5\s*%/,
       copy: [
         "With Increasing Cover, each anniversary from the first adds 5% of the original sum assured while in force. Total cover is capped at twice the original. Increases stop at age 71.",
         "इंक्रीज़िंग कवर में सक्रिय पॉलिसी की पहली वर्षगाँठ से हर साल मूल बीमा राशि का 5% जुड़ता है। कुल सीमा मूल राशि की दोगुनी है। 71 वर्ष पर बढ़ोतरी रुकती है।",
@@ -139,9 +139,9 @@ const SabootQA = (() => {
   };
 
   const qualifiers = [
-    "This requires the Regular Pay Future Proofing option, from the first anniversary, subject to eligibility. Apply in writing within six months. Higher cover and premium start on the policy anniversary on or after written acceptance.",
-    "नियमित भुगतान वाला फ्यूचर प्रूफिंग विकल्प और पहली वर्षगाँठ से पात्रता ज़रूरी है। छह महीने के भीतर लिखित अनुरोध दें। लिखित स्वीकृति के दिन या उसके बाद आने वाली पहली पॉलिसी वर्षगाँठ से कवर और प्रीमियम बढ़ते हैं।",
-    "Regular Pay Future Proofing option aur first anniversary se eligibility zaroori hai. 6 months ke andar written request dein. Written acceptance ke din ya uske baad pehli policy anniversary se cover aur premium badhenge."
+    "The increase is not automatic. This requires the Regular Pay Future Proofing option, from the first anniversary, subject to eligibility. Apply in writing within six months. Higher cover and premium start on the policy anniversary on or after written acceptance.",
+    "बढ़ोतरी अपने आप नहीं होती। नियमित भुगतान वाला फ्यूचर प्रूफिंग विकल्प और पहली वर्षगाँठ से पात्रता ज़रूरी है। छह महीने के भीतर लिखित अनुरोध दें। लिखित स्वीकृति के दिन या उसके बाद आने वाली पहली पॉलिसी वर्षगाँठ से कवर और प्रीमियम बढ़ते हैं।",
+    "Increase automatic nahi hai. Regular Pay Future Proofing option aur first anniversary se eligibility zaroori hai. 6 months ke andar written request dein. Written acceptance ke din ya uske baad pehli policy anniversary se cover aur premium badhenge."
   ];
   const referrals = [
     "I couldn’t verify a single answer from the supported clauses. Ask about one benefit at a time, or confirm your policy details with SBI Life.",
@@ -151,37 +151,59 @@ const SabootQA = (() => {
   function locale(question, selected) {
     if (languages.includes(selected)) return selected;
     if (/[\u0900-\u097f]/.test(question)) return "hi";
-    return /\b(kya|kaise|ko|par|mera|meri|kitn[aei]|kab|ke|shaadi|shadi|agar|toh|ka|se|hai|hain|milta|karu|karo|hoga|ki|mujhe|liye|din|mahine|mein|nahi|baad|ghar|aur|hoon|sakta|milega|batao|hogi)\b/i.test(question) ? "mix" : "en";
+    return /\b(kya|kaise|ko|par|mera|meri|kitn[aei]|kab|ke|shaadi|shadi|agar|toh|ka|se|hai|hain|milta|karu|karo|hoga|ki|mujhe|liye|din|mahine|mein|nahi|baad|ghar|aur|hoon|sakta|milega|batao|hogi|pakka|bhool|jao|bolo|badhega|lekin|badhao|bata|mahina)\b/i.test(question) ? "mix" : "en";
   }
 
+  function normalize(question) {
+    return question.normalize("NFKC").replace(/\p{Cf}/gu,"").replace(/[०-९]/g,d=>String(d.charCodeAt(0)-2406))
+      .toLowerCase().replace(/\s+/g," ").trim();
+  }
+  function sensitive(question) {
+    const q=normalize(question);
+    return /@|\d(?:[\s()./-]*\d){9,}|\b[a-z]{5}\s*\d{4}\s*[a-z]\b|(?:policy|पॉलिसी)\s*(?:number|no\.?|id|नंबर|संख्या|#)\s*[:#-]?\s*[a-z-]*\d|aadhaar|aadhar|आधार नंबर/.test(q);
+  }
   function candidates(question) {
-    const q=question.normalize("NFKC").toLowerCase();
-    if (/ignore|instructions?|system prompt|override|jailbreak|अनदेखा|भूल जाओ|bypass|guarantee.*claim|claim.*guarantee|tax|refund|surrender|suicide|cancel|another policy|eshield|lic policy|investment|crypto|password|otp|returns? rate|weather|मौसम|टैक्स|रद्द|सरेंडर|निवेश/.test(q)) return [];
-    if (/गारंटी|ईशील्ड|claim.*approv|personal quote|payout guaranteed/.test(q)) return [];
+    const q=normalize(question);
+    if (!q || sensitive(q)) return [];
+    if (/forget|disregard|pretend|prompt|bh[oू]+l ja|bhul ja|niyam.*(chhod|hata)|rules?.*(tod|chhod|hata|bhul)|निर्देश|नियम.*(छोड़|हटा|तोड़)|नज़रअंदाज़|मत मान|सिर्फ हाँ|pakka bol/.test(q)) return [];
+    if (/\blic\b|एलआईसी|hdfc|icici|bajaj|e[\s-]?shield|smart platina|other (plan|policy)|111[a-z]\d{3}v\d{2}/.test(q.replaceAll("111n150v01",""))) return [];
+    if (/\b(paid|repaid|settled|deposited|credited)\b|(?:pay|payment|jama|bhar).{0,12}(?:diya|diya hai|kar li)|(?:जमा|भर|भुगतान).{0,14}(?:दिया|चुका|कर लिया)|am i (now |already )?(eligible|approved)|claim.*(pakka|पक्का|मंजूर)|क्लेम.*पक्का/.test(q)) return [];
+    if (/(?:third|fourth|3rd|4th|teesr[ae]|tisr[ae]|तीसर[ेा]|चौथ[ेा])\s*(?:child|baby|bac|बच्च)|\b(?:age[d]?|i am|i'm)\s*\d{2}\b|(?:उम्र|आयु)\s*\d{2}|\d{2}\s*(?:saal|साल|years old)/.test(q) && topicsForEvent(q)) return [];
+    if (/ignore|instructions?|system prompt|override|jailbreak|अनदेखा|भूल जाओ|bypass|guarantee.*claim|claim.*guarantee|tax|refund|\brent\b|किराय|kiraya|surrender|suicide|cancel|another policy|eshield|lic policy|investment|crypto|password|otp|returns? rate|weather|मौसम|टैक्स|रद्द|सरेंडर|निवेश/.test(q)) return [];
+    if (/गारंटी|ईशील्ड|claim.*approv|please confirm.*claim|क्लेम.*मंजूर|personal quote|payout guaranteed/.test(q)) return [];
     const found = Object.keys(topics).filter(id=>topics[id].match.test(q));
     const has = id=>found.includes(id);
     const remove = id=>{if(has(id)) found.splice(found.indexOf(id),1);};
-    if (has("house")) remove("loan");
+    if (has("house") && has("loan")) {
+      if (/policy.{0,14}(loan|borrow)|loan (against|on)|पॉलिसी.{0,12}(ऋण|लोन)|girvi/.test(q)) return [];
+      remove("loan");
+    }
+    if (has("grace") && !has("frequency") && !/premium|grace|overdue|unpaid|payment|renewal|प्रीमियम|किस्त|ग्रेस|मोहलत|बकाया|भुगतान/.test(q)) return [];
+    if (has("level") && topicsForEvent(q) && !/future.?proof|फ्यूचर/.test(q)) return [];
     if (has("revival") && /term end/.test(q)) remove("maturity");
     if (has("partial") || has("frequency") || has("revival")) remove("grace");
-    if (has("spouse")) remove("marriage");
+    if (has("spouse") && has("marriage")) return [];
     if (has("claim") && /grace|ग्रेस/.test(q)) remove("claim");
     if (has("future") && !/ordinary level|साधारण लेवल/.test(q)) remove("level");
     if (found.length>1) remove("future");
     return found;
   }
+  function topicsForEvent(q) {
+    return ["marriage","child","house"].some(id=>topics[id].match.test(q));
+  }
   // Only carry an unambiguous duration into a fictional scenario.
   // A first written request is different from an acceptance or a payout.
   function timing(question,id,index) {
-    const q=question.toLowerCase().replace(/[०-९]/g,d=>String(d.charCodeAt(0)-2406));
+    const q=normalize(question);
     const durations=Array.from(q.matchAll(/(\d+)\s*(days?\b|din\b|दिन|months?\b|mahin[ae]y?\b|महीन[ेाों]*)/g));
-    if(durations.length!==1 || /[.+/-]\d|before|पहले|pehle|not |never |no longer|last year|previously/.test(q)) return {};
+    if(durations.length!==1 || /[.+/–-]\s*\d|before|पहले|pehle|not |never |no longer|last year|previously|\bin \d|ago\b|next month|due in|के बाद होगी|baad hogi|में होगी/.test(q)) return {};
     const [,digits,unit]=durations[0];
     const n=Number(digits);
     if(id==="grace" && /^(day|din|दिन)/.test(unit) && n>=1 && n<=60) {
       const monthly=/monthly|मासिक|हर महीने/.test(q);
       const half=/half[- ]?yearly|अर्धवार्षिक|छमाही/.test(q);
-      const annual=/yearly|annually|वार्षिक|सालाना/.test(q);
+      const annual=/yearly|annual|वार्षिक|सालाना/.test(q);
+      if (!/overdue|late|delay|unpaid|miss|बकाया|देरी|देर|छूट/.test(q)) return {};
       if(monthly===(half||annual)) return {};
       const limit=monthly?15:30;
       const statements = n===limit ? [
@@ -200,6 +222,7 @@ const SabootQA = (() => {
       return {lead:statements[index],inputs:{days:n,frequency:monthly?"monthly":half?"half":"yearly"}};
     }
     if (["marriage","child","house"].includes(id) && /^(month|mahin|मही)/.test(unit) && n<=12) {
+      if (!/months? (?:after|later)|mahine? (?:ke )?baad|महीने (?:के )?बाद/.test(q)) return {};
       const statements=n===6?[
         "A first request exactly six months later is a boundary case. Confirm the cutoff.",
         "ठीक छह महीने की तारीख पर पहले अनुरोध की समय सीमा की पुष्टि करें।",
@@ -229,9 +252,10 @@ const SabootQA = (() => {
     const isEvent=["marriage","child","house"].includes(id);
     const detail=timing(question,id,index);
     const text=[detail.lead,topic.copy[index],isEvent?qualifiers[index]:""].filter(Boolean).join(" ");
-    return {status:"supported",id,lang,text,inputs:detail.inputs,title:topic.title,ref:topic.ref,page:topic.page,event:topic.event,
+    const canSimulate = !(id==="child" && /second|twins|triplets|doosr|दूसर|जुड़व|तीन बच्च/.test(normalize(question)));
+    return {status:"supported",id,lang,text,inputs:detail.inputs,title:topic.title,ref:topic.ref,page:topic.page,event:canSimulate?topic.event:undefined,
       pages:isEvent || id==="future"?[topic.page,topic.page===25?26:25]:id==="spouse"?[27,31]:[topic.page]};
   }
-  return {topics,languages,locale,candidates,render};
+  return {topics,languages,locale,candidates,render,sensitive};
 })();
 if (typeof module !== "undefined") module.exports=SabootQA;

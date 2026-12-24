@@ -49,7 +49,11 @@ let draft="";
 let currentCard=null;
 const storageKey="saboot.proof.v1";
 function loadCards() {
-  try { return JSON.parse(localStorage.getItem(storageKey)||"[]"); }
+  try {
+    return JSON.parse(localStorage.getItem(storageKey)||"[]").filter(c=>
+      typeof c?.id==="string" && typeof c?.result?.text==="string" &&
+      Array.isArray(c.facts) && c.facts.length>=2 && c.facts.every(pair=>Array.isArray(pair) && pair.length===2));
+  }
   catch { return []; }
 }
 let cards=loadCards();
@@ -230,7 +234,7 @@ function storeCard(card) {
 }
 function proofLines(c) {
   return [c.result.text,c.comparison,c.documents?"Evidence required · "+c.documents:"",c.notes,
-    "Part C · "+c.result.ref+" · page "+c.result.page+" · "+c.version,
+    "Part C · "+c.result.ref+" · "+(c.result.pages?.length>1?"pages "+c.result.pages.join(", "):"page "+c.result.page)+" · "+c.version,
     c.check+" · Illustrative only. Confirm details with SBI Life."].filter(Boolean);
 }
 function cardDate(c) {
@@ -253,7 +257,7 @@ function drawCards() {
   $("#cards").innerHTML=cards.length?`<div class="collection">${cards.map(c=>`<article class="panel pad">
     <div class="row"><h3>${escapeHTML(c.facts[0][1])}</h3><small>${cardDate(c)}</small></div>
     <div class="summary"><span>${escapeHTML(c.result.title)}</span><h2>${escapeHTML(c.result.value)}</h2>${escapeHTML(c.result.status)}</div>
-    <p>${escapeHTML(c.facts[1].join(" · "))} · ${escapeHTML(c.facts[2][1])}</p>
+    <p>${escapeHTML(c.facts[1].join(" · "))} · ${escapeHTML(c.facts[2]?.[1] || "Page "+c.result.page)}</p>
     <div class="row"><button class="link" data-open="${escapeHTML(c.id)}">View proof card ${icon("arrow")}</button>
     <button class="plain" data-delete="${escapeHTML(c.id)}" aria-label="Delete proof card">${icon("trash")}</button></div>
     </article>`).join("")}</div>`:`<div class="panel empty">${icon("cards")}<h2>No saved cards yet</h2><p>Create a proof card from a scenario to keep its inputs, result and policy references.</p>${action("edit","Open simulator","arrow","primary")}</div>`;
