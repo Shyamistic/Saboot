@@ -263,7 +263,7 @@ async function downloadCard() {
   await document.fonts.ready;
   const canvas=document.createElement("canvas");
   canvas.width=1240;
-  canvas.height=2400;
+  canvas.height=3600;
   const ctx=canvas.getContext("2d");
   ctx.fillStyle="#fff";
   ctx.fillRect(0,0,canvas.width,canvas.height);
@@ -272,7 +272,19 @@ async function downloadCard() {
     ctx.fillStyle=color;
     ctx.font=weight+" "+size+"px DM, sans-serif";
     let row="";
-    for(const word of text.split(" ")) {
+    for(const word of text.split(/\s+/)) {
+      if(ctx.measureText(word).width>1080) {
+        for(const char of word) {
+          if(ctx.measureText(row+char).width>1080) {
+            ctx.fillText(row,80,y);
+            y+=size*1.4;
+            row="";
+          }
+          row+=char;
+        }
+        row+=" ";
+        continue;
+      }
       if(ctx.measureText(row+word).width>1080) {
         ctx.fillText(row,80,y);
         row="";

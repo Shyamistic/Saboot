@@ -10,8 +10,8 @@ const model = process.env.BEDROCK_MODEL_ID || "apac.amazon.nova-lite-v1:0";
 const pages = await readPolicy();
 const client = new BedrockRuntimeClient({region, maxAttempts:2});
 const files = new Set(["index.html","app.js","style.css","policy.js","answers.js","ask.js",
-  "assets/events.png","assets/dm-sans.woff2","assets/smart-shield-plus.pdf","assets/prospectus.pdf"]);
-const mime = {html:"text/html",js:"text/javascript",css:"text/css",png:"image/png",woff2:"font/woff2",pdf:"application/pdf"};
+  "assets/events.png","assets/saboot.svg","assets/dm-sans.woff2","assets/smart-shield-plus.pdf","assets/prospectus.pdf"]);
+const mime = {html:"text/html",js:"text/javascript",css:"text/css",png:"image/png",woff2:"font/woff2",pdf:"application/pdf",svg:"image/svg+xml"};
 const allowed = new Set(["localhost:"+port, "127.0.0.1:"+port]);
 let requests = [];
 let pending = 0;

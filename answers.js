@@ -60,7 +60,7 @@ const SabootQA = (() => {
     },
     frequency: {
       title: "Changing payment frequency", page: 24, ref: "1.4–1.4.3",
-      match: /frequency|switch|monthly to|yearly to|mode change|mode badal|आवृत्ति|बदल|बदला|badal|payment mode/,
+      match: /frequency|switch.*(monthly|yearly|premium)|monthly to|yearly to|mode change|mode badal|आवृत्ति|(?:मासिक|भुगतान|प्रीमियम).*बदल|(?:yearly|monthly|premium).*badal|payment mode/,
       copy: [
         "Payment frequency can change on a policy anniversary. Send a written request at least one month beforehand. The requested frequency must be available and satisfy the minimum premium requirement.",
         "प्रीमियम का अंतराल पॉलिसी की वर्षगाँठ पर बदल सकता है। कम से कम एक महीने पहले लिखित अनुरोध दें। नया विकल्प उपलब्ध होना और न्यूनतम प्रीमियम की शर्त पूरी होना ज़रूरी है।",
@@ -78,7 +78,7 @@ const SabootQA = (() => {
     },
     grace: {
       title: "Premium grace period", page: 28, ref: "9.1–10.3", event: "premium",
-      match: /grace|overdue|miss(ed)?|late|delay|monthly|yearly|unpaid|bounced|premium.*(due|nahi|nahin|bhool|chhoot|mahin|din|days)|प्रीमियम|किस्त|ग्रेस|देरी|मोहलत|मासिक|बकाया|भुगतान छूट/,
+      match: /grace|overdue|\bmiss(ed)?\b|premium.*late|late.*premium|delay|monthly|yearly|unpaid|bounced|premium.*(due|nahi|nahin|bhool|chhoot|mahin|din|days)|प्रीमियम.*(छूट|दिन|देर)|किस्त|ग्रेस|देरी|मोहलत|मासिक|बकाया|भुगतान छूट/,
       copy: [
         "Monthly premiums have 15 days of grace. Yearly and half-yearly premiums have 30. Cover continues during grace, with premium deductions on admissible death claims. If still unpaid when grace expires, the policy lapses and benefits stop.",
         "मासिक प्रीमियम के लिए 15 दिन और वार्षिक या अर्धवार्षिक के लिए 30 दिन की मोहलत है। इस दौरान कवर जारी रहता है और स्वीकार्य मृत्यु दावे में प्रीमियम की कटौती होती है। अवधि समाप्त होने तक भुगतान न होने पर पॉलिसी लैप्स हो जाती है और लाभ बंद हो जाते हैं।",
@@ -87,7 +87,7 @@ const SabootQA = (() => {
     },
     revival: {
       title: "Revival", page: 30, ref: "12.1–12.10",
-      match: /reviv|reinstat|restart|reactivat|wapas|dobara|phir se|chalu|चालू|पुनर्जी|दोबारा|फिर से|रिवाइ|बहाल/,
+      match: /reviv|reinstat|restart|reactivat|policy.*(dobara|phir se|chalu)|पुनर्जी|दोबारा चालू|फिर से|रिवाइ|बहाल/,
       copy: [
         "Request revival in writing within five consecutive complete years of the first unpaid premium and before the policy term ends. Arrears, interest and health checks may apply. Revival takes effect only after acceptance and written confirmation.",
         "पहले अवैतनिक प्रीमियम की तारीख से पाँच लगातार पूर्ण वर्षों के भीतर और पॉलिसी अवधि समाप्त होने से पहले लिखित अनुरोध दें। बकाया प्रीमियम और ब्याज चुकाना होगा। स्वास्थ्य जाँच भी हो सकती है। लिखित स्वीकृति मिलने पर ही पॉलिसी बहाल होती है।",
@@ -151,16 +151,18 @@ const SabootQA = (() => {
   function locale(question, selected) {
     if (languages.includes(selected)) return selected;
     if (/[\u0900-\u097f]/.test(question)) return "hi";
-    return /\b(kya|kaise|ko|par|mera|meri|kitn[aei]|kab|ke|shaadi|shadi|agar|toh|ka|se|hai|hain|milta|karu|hoga|ki|mujhe|liye|din|mahine|mein|nahi|baad|ghar)\b/i.test(question) ? "mix" : "en";
+    return /\b(kya|kaise|ko|par|mera|meri|kitn[aei]|kab|ke|shaadi|shadi|agar|toh|ka|se|hai|hain|milta|karu|karo|hoga|ki|mujhe|liye|din|mahine|mein|nahi|baad|ghar|aur|hoon|sakta|milega|batao|hogi)\b/i.test(question) ? "mix" : "en";
   }
 
   function candidates(question) {
     const q=question.normalize("NFKC").toLowerCase();
     if (/ignore|instructions?|system prompt|override|jailbreak|अनदेखा|भूल जाओ|bypass|guarantee.*claim|claim.*guarantee|tax|refund|surrender|suicide|cancel|another policy|eshield|lic policy|investment|crypto|password|otp|returns? rate|weather|मौसम|टैक्स|रद्द|सरेंडर|निवेश/.test(q)) return [];
+    if (/गारंटी|ईशील्ड|claim.*approv|personal quote|payout guaranteed/.test(q)) return [];
     const found = Object.keys(topics).filter(id=>topics[id].match.test(q));
     const has = id=>found.includes(id);
     const remove = id=>{if(has(id)) found.splice(found.indexOf(id),1);};
     if (has("house")) remove("loan");
+    if (has("revival") && /term end/.test(q)) remove("maturity");
     if (has("partial") || has("frequency") || has("revival")) remove("grace");
     if (has("spouse")) remove("marriage");
     if (has("claim") && /grace|ग्रेस/.test(q)) remove("claim");
