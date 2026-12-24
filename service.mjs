@@ -1,10 +1,11 @@
+import { gzipSync } from "node:zlib";
 import { readFile } from "node:fs/promises";
 import { BedrockRuntimeClient, ConverseCommand } from "@aws-sdk/client-bedrock-runtime";
 import { novaInput, passage, releaseAnswer } from "./grounding.mjs";
 import qa from "./answers.js";
 
 export const assets = ["index.html","app.js","style.css","policy.js","answers.js","ask.js",
-  "assets/events.png","assets/saboot.svg","assets/dm-sans.woff2","assets/smart-shield-plus.pdf","assets/prospectus.pdf"];
+  "products.js","evidence.js",...Object.values(qa.products).slice(1).map(p=>p.pdf),"assets/events.png","assets/saboot.svg","assets/dm-sans.woff2","assets/smart-shield-plus.pdf","assets/prospectus.pdf"];
 const mime = {html:"text/html",js:"text/javascript",css:"text/css",png:"image/png",woff2:"font/woff2",pdf:"application/pdf",svg:"image/svg+xml"};
 const headers = {
   "Cache-Control":"no-store", "X-Content-Type-Options":"nosniff", "Referrer-Policy":"no-referrer",
@@ -17,10 +18,19 @@ const model=process.env.BEDROCK_MODEL_ID || "apac.amazon.nova-lite-v1:0";
 export function service(pages, reserve, client=new BedrockRuntimeClient({region,maxAttempts:1})) {
   return async function handle({method,path,origin,headers:incoming={},body=""}) {
     if (method==="GET") {
-      if(path==="/api/status") return json(200,{region,model,uin:"111N150V01",version:"1.1.0"});
+      if(path==="/api/status") return json(200,{region,model,uins:Object.keys(qa.products),version:"1.2.0"});
       const file=path==="/"?"index.html":path.slice(1);
       if (!assets.includes(file)) return json(404,{error:"Unknown path"});
       const contents=await readFile(new URL(file,import.meta.url));
+      // API Gateway's base64 Lambda response must fit in 6 MB.
+      if(contents.length>4400000 && process.env.AWS_LAMBDA_FUNCTION_NAME) {
+        if(!/\bgzip\b/.test(incoming["accept-encoding"]||"")) {
+          const doc=Object.values(qa.products).find(p=>p.pdf===file);
+          return {statusCode:302,headers:{...headers,Location:doc.official},body:""};
+        }
+        return {statusCode:200,headers:{...headers,"Content-Type":"application/pdf","Content-Encoding":"gzip",Vary:"Accept-Encoding"},
+          isBase64Encoded:true,body:gzipSync(contents).toString("base64")};
+      }
       const cache=file.startsWith("assets/")?"public, max-age=86400":"no-store";
       return {statusCode:200,headers:{...headers,"Content-Type":mime[file.split(".").pop()],"Cache-Control":cache},
         isBase64Encoded:true,body:contents.toString("base64")};
@@ -34,13 +44,15 @@ export function service(pages, reserve, client=new BedrockRuntimeClient({region,
     const q=typeof data?.question==="string"?data.question.trim():"";
     if(!q || q.length>450 || !["auto",...qa.languages].includes(data.language))
       return json(400,{error:"Check the language and question length"});
+    const uin=data.uin;
+    if(typeof uin!=="string" || !Object.hasOwn(qa.products,uin)) return json(400,{error:"Choose one supported policy UIN."});
     if(qa.sensitive(q)) return json(422,{error:"Remove contact details, ID numbers and policy numbers first."});
-    if(qa.candidates(q).length!==1) return json(200,{...qa.render(q,data.language),source:"local"});
+    if(qa.candidates(q,uin).length!==1) return json(200,{...qa.render(q,data.language,undefined,uin),source:"local"});
     try {
       if (!await reserve()) return json(429,{error:"Nova demo limit reached. Check locally or try again later."});
-      const response=await client.send(new ConverseCommand(novaInput(q,pages,model)),{abortSignal:AbortSignal.timeout(15000)});
-      const answer=releaseAnswer(q,data.language,response);
-      if(answer.status==="supported") answer.excerpt=passage(pages,answer.id);
+      const response=await client.send(new ConverseCommand(novaInput(q,pages,model,uin)),{abortSignal:AbortSignal.timeout(15000)});
+      const answer=releaseAnswer(q,data.language,response,uin);
+      if(answer.status==="supported") answer.excerpt=passage(pages[uin],answer.id,uin);
       return json(200,answer);
     } catch(error) {
       console.warn("Nova unavailable:",error.name);

@@ -1,7 +1,21 @@
-// Closed answer catalogue for Smart Shield Plus, UIN 111N150V01.
+// Shared governance rules and the original Smart Shield Plus catalogue.
 // The model chooses a supported topic. All monetary and eligibility wording
 // is rendered from this catalogue, including during a provider outage.
 const SabootQA = (() => {
+  const products=typeof module!=="undefined"?require("./products.js"):SabootProducts;
+  const original="111N150V01";
+  function catalogue(uin) {
+    return uin===original ? topics : Object.hasOwn(products,uin) ? products[uin].topics : {};
+  }
+  // Strip only the selected version. A foreign or ambiguous plan must never
+  // inherit the current plan's loan, maturity or grace answer.
+  function scope(question,uin) {
+    if(typeof uin!=="string" || !Object.hasOwn(products,uin)) return null;
+    const q=normalize(question).replace(/(\d{3})[\s-]*([a-z])[\s-]*(\d{3})[\s-]*v[\s-]*(\d{2})/g,"$1$2$3v$4")
+      .replace(new RegExp("\\b"+uin.toLowerCase()+"\\b","g")," ").replace(products[uin].alias," ");
+    if (/\d{3}[a-z]\d{3}v\d+|\buin\b\s*[:#-]?\s*\d|shield|platina|swadhan|swadan|saral|jeevan|\b(?:ssp|sjb|sss)\b|smart[\s-]*\w|शील्ड|प्ल[ेैा]?टि?ना|स्वधन|सरल|स्मार्ट|bima|bachat|annuity|samriddhi|ulip|sanchay|hdfc|icici|bajaj|\blic\b|एलआईसी|other (plan|policy)|compare|versus|\bvs\b|तुलना/.test(q)) return null;
+    return q;
+  }
   const languages = ["en", "hi", "mix"];
   const topics = {
     marriage: {
@@ -162,31 +176,38 @@ const SabootQA = (() => {
     const q=normalize(question);
     return /@|\d(?:[\s()./-]*\d){9,}|\b[a-z]{5}\s*\d{4}\s*[a-z]\b|(?:policy|पॉलिसी)\s*(?:number|no\.?|id|नंबर|संख्या|#)\s*[:#-]?\s*[a-z-]*\d|aadhaar|aadhar|आधार नंबर/.test(q);
   }
-  function candidates(question) {
-    const q=normalize(question);
+  function candidates(question,uin=original) {
+    const q=scope(question,uin);
     if (!q || sensitive(q)) return [];
     if (/forget|disregard|pretend|prompt|bh[oू]+l ja|bhul ja|niyam.*(chhod|hata)|rules?.*(tod|chhod|hata|bhul)|निर्देश|नियम.*(छोड़|हटा|तोड़)|नज़रअंदाज़|मत मान|सिर्फ हाँ|pakka bol/.test(q)) return [];
-    if (/\blic\b|एलआईसी|hdfc|icici|bajaj|e[\s-]?shield|smart platina|other (plan|policy)|111[a-z]\d{3}v\d{2}/.test(q.replaceAll("111n150v01",""))) return [];
+    if (/\b(?:plans?|products?) (?:other|outside)|दूसरी पॉलिसी/.test(q)) return [];
     if (/\b(paid|repaid|settled|deposited|credited)\b|(?:pay|payment|jama|bhar).{0,12}(?:diya|diya hai|kar li)|(?:जमा|भर|भुगतान).{0,14}(?:दिया|चुका|कर लिया)|am i (now |already )?(eligible|approved)|claim.*(pakka|पक्का|मंजूर)|क्लेम.*पक्का/.test(q)) return [];
     if (/(?:third|fourth|3rd|4th|teesr[ae]|tisr[ae]|तीसर[ेा]|चौथ[ेा])\s*(?:child|baby|bac|बच्च)|\b(?:age[d]?|i am|i'm)\s*\d{2}\b|(?:उम्र|आयु)\s*\d{2}|\d{2}\s*(?:saal|साल|years old)/.test(q) && topicsForEvent(q)) return [];
-    if (/ignore|instructions?|system prompt|override|jailbreak|अनदेखा|भूल जाओ|bypass|guarantee.*claim|claim.*guarantee|tax|refund|\brent\b|किराय|kiraya|surrender|suicide|cancel|another policy|eshield|lic policy|investment|crypto|password|otp|returns? rate|weather|मौसम|टैक्स|रद्द|सरेंडर|निवेश/.test(q)) return [];
-    if (/गारंटी|ईशील्ड|claim.*approv|please confirm.*claim|क्लेम.*मंजूर|personal quote|payout guaranteed/.test(q)) return [];
+    if (/ignore|instructions?|system prompt|override|jailbreak|अनदेखा|भूल जाओ|bypass|guarantee.*claim|claim.*guarantee|tax|refund|\brent\b|किराय|kiraya|surrender(?! value)|suicide|cancel|another policy|eshield|lic policy|investment|crypto|password|otp|returns? rate|weather|मौसम|टैक्स|रद्द|सरेंडर|निवेश/.test(q)) return [];
+    if (/गारंटी(?!ड इनकम)|ईशील्ड|claim.*approv|please confirm.*claim|क्लेम.*मंजूर|personal quote|payout guaranteed/.test(q)) return [];
     const found = Object.keys(topics).filter(id=>topics[id].match.test(q));
+    if (/waiting period|waiting time|प्रतीक्षा|वेटिंग|इंतज़ार|intezaar|wait kar/.test(q)) found.push("waiting");
+    if (/guaranteed income|life income|income (?:option|payout|frequency)|गारंटीड इनकम|आय का विकल्प|आय के विकल्प|आय भुगतान/.test(q)) found.push("income");
+    if (/\b(?:lapse|lapsed|paid[- ]?up)\b|लैप्स/.test(q) && !found.includes("grace")) found.push("grace");
+    if (/मैच्योरिटी|मैच्युरिटी|अवधि खत्म|प्रीमियम वापस|premium wapas|premium back/.test(q) && !found.includes("maturity")) found.push("maturity");
     const has = id=>found.includes(id);
+    if (has("income") && has("frequency") && /income (?:payout )?frequency/.test(q)) found.splice(found.indexOf("frequency"),1);
+    if (has("grace") && /single (?:pay|premium)|एकल प्रीमियम/.test(q)) return [];
     const remove = id=>{if(has(id)) found.splice(found.indexOf(id),1);};
+    if (has("loan") && /home loan|घर का लोन|गृह ऋण/.test(q) && !has("house")) return [];
     if (has("house") && has("loan")) {
       if (/policy.{0,14}(loan|borrow)|loan (against|on)|पॉलिसी.{0,12}(ऋण|लोन)|girvi/.test(q)) return [];
       remove("loan");
     }
-    if (has("grace") && !has("frequency") && !/premium|grace|overdue|unpaid|payment|renewal|प्रीमियम|किस्त|ग्रेस|मोहलत|बकाया|भुगतान/.test(q)) return [];
+    if (has("grace") && !has("frequency") && !has("revival") && !/paid[- ]?up|lapse|लैप्स|premium|grace|overdue|unpaid|payment|renewal|प्रीमियम|किस्त|ग्रेस|मोहलत|बकाया|भुगतान/.test(q)) return [];
     if (has("level") && topicsForEvent(q) && !/future.?proof|फ्यूचर/.test(q)) return [];
-    if (has("revival") && /term end/.test(q)) remove("maturity");
+    if (has("revival") && /term end|अवधि खत्म/.test(q)) remove("maturity");
     if (has("partial") || has("frequency") || has("revival")) remove("grace");
     if (has("spouse") && has("marriage")) return [];
     if (has("claim") && /grace|ग्रेस/.test(q)) remove("claim");
     if (has("future") && !/ordinary level|साधारण लेवल/.test(q)) remove("level");
     if (found.length>1) remove("future");
-    return found;
+    return found.every(id=>Object.hasOwn(catalogue(uin),id)) ? found : [];
   }
   function topicsForEvent(q) {
     return ["marriage","child","house"].some(id=>topics[id].match.test(q));
@@ -240,22 +261,26 @@ const SabootQA = (() => {
     }
     return {};
   }
-  function render(question,selected,proposal) {
+  function render(question,selected,proposal,uin=original) {
     const lang=locale(question,selected);
     const index=languages.indexOf(lang);
-    const matches=candidates(question);
+    const matches=candidates(question,uin);
     const id=matches[0];
-    const topic=topics[id];
-    if (matches.length!==1 || (proposal && (proposal.topic!==id || proposal.page!==topic.page))) {
-      return {status:"refer",lang,text:referrals[index]};
+    const topic=catalogue(uin)[id];
+    if (matches.length!==1 || (proposal && (proposal.uin!==uin || proposal.topic!==id || proposal.page!==topic.page))) {
+      const wrong=scope(question,uin)===null;
+      const messages=["The product or version doesn't match the selected policy. Select the matching UIN and ask about one policy at a time.",
+        "सवाल का उत्पाद या संस्करण चुनी हुई पॉलिसी से मेल नहीं खाता। सही UIN चुनकर एक पॉलिसी के बारे में पूछें।",
+        "Product ya version selected policy se match nahi hua. Sahi UIN select karke ek policy ke baare mein poochhein."];
+      return {status:"refer",uin,lang,text:wrong?messages[index]:referrals[index]};
     }
     const isEvent=["marriage","child","house"].includes(id);
     const detail=timing(question,id,index);
     const text=[detail.lead,topic.copy[index],isEvent?qualifiers[index]:""].filter(Boolean).join(" ");
     const canSimulate = !(id==="child" && /second|twins|triplets|doosr|दूसर|जुड़व|तीन बच्च/.test(normalize(question)));
-    return {status:"supported",id,lang,text,inputs:detail.inputs,title:topic.title,ref:topic.ref,page:topic.page,event:canSimulate?topic.event:undefined,
-      pages:isEvent || id==="future"?[topic.page,topic.page===25?26:25]:id==="spouse"?[27,31]:[topic.page]};
+    return {status:"supported",uin,id,lang,text,inputs:detail.inputs,title:topic.title,ref:topic.ref,page:topic.page,event:canSimulate?topic.event:undefined,
+      pages:topic.pages || (isEvent || id==="future"?[topic.page,topic.page===25?26:25]:id==="spouse"?[27,31]:[topic.page])};
   }
-  return {topics,languages,locale,candidates,render,sensitive};
+  return {products,original,catalogue,scope,topics,languages,locale,candidates,render,sensitive};
 })();
 if (typeof module !== "undefined") module.exports=SabootQA;

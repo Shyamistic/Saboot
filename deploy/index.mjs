@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { DynamoDBClient, UpdateItemCommand } from "@aws-sdk/client-dynamodb";
-import { readPolicy } from "./grounding.mjs";
+import { readLibrary } from "./grounding.mjs";
 import { service } from "./service.mjs";
 
 const db=new DynamoDBClient({maxAttempts:1});
@@ -21,7 +21,7 @@ async function reserve() {
   }
 }
 const pages=JSON.parse(await readFile(new URL("./pages.json",import.meta.url),"utf8"));
-const handle=service(await readPolicy(undefined,pages),reserve);
+const handle=service(await readLibrary(pages),reserve);
 export const handler=event=>handle({
   method:event.requestContext.http.method,path:event.rawPath,headers:event.headers,
   origin:"https://"+event.requestContext.domainName,

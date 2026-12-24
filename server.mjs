@@ -1,12 +1,12 @@
 import { createServer } from "node:http";
-import { readPolicy } from "./grounding.mjs";
+import { readLibrary } from "./grounding.mjs";
 import { service } from "./service.mjs";
 
 const port = Number(process.env.PORT || 4173);
 const allowed = new Set(["localhost:"+port, "127.0.0.1:"+port]);
 let requests = [];
 let pending = 0;
-const handle=service(await readPolicy(),()=>{
+const handle=service(await readLibrary(),()=>{
   requests=requests.filter(time=>time>Date.now()-60000);
   if (requests.length>=20 || pending>3) return false;
   requests.push(Date.now());
@@ -30,4 +30,4 @@ createServer(async (req,res)=>{
   } catch {
     res.writeHead(500).end();
   } finally { pending--; }
-}).listen(port,"127.0.0.1",()=>console.log("Saboot 1.1 · http://127.0.0.1:"+port));
+}).listen(port,"127.0.0.1",()=>console.log("Saboot 1.2 · http://127.0.0.1:"+port));

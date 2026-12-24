@@ -6,7 +6,7 @@ import { readPolicy, releaseAnswer } from "../grounding.mjs";
 
 const response = value => ({
   stopReason:"end_turn",
-  output:{message:{content:[{text:JSON.stringify(value)}]}}
+  output:{message:{content:[{text:JSON.stringify(value && typeof value==="object" ? {uin:qa.original,...value} : value)}]}}
 });
 
 test("policy mappings refer to pinned pages and fail closed on substitution", async()=>{
