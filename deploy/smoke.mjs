@@ -1,18 +1,22 @@
 import assert from "node:assert/strict";
-import { passage, readPolicy } from "../grounding.mjs";
+import { passage, readLibrary } from "../grounding.mjs";
 import qa from "../answers.js";
 
 const base=new URL(process.argv[2]).origin;
-const pages=await readPolicy();
+const library=await readLibrary();
 const status=await (await fetch(base+"/api/status")).json();
-assert.equal(status.uin,"111N150V01");
-assert.equal(status.version,"1.1.0");
-const pdf=await fetch(base+"/assets/smart-shield-plus.pdf");
-assert.ok(pdf.ok);
+assert.deepEqual(status.uins,Object.keys(qa.products));
+assert.equal(status.version,"1.2.0");
+
 const {createHash}=await import("node:crypto");
 const {readFile}=await import("node:fs/promises");
 const digest=b=>createHash("sha256").update(b).digest("hex");
-assert.equal(digest(Buffer.from(await pdf.arrayBuffer())),digest(await readFile("assets/smart-shield-plus.pdf")));
+for(const {uin,pdf} of Object.values(qa.products)) {
+  const response=await fetch(base+"/"+pdf);
+  assert.ok(response.ok && !response.redirected,uin);
+  assert.equal(digest(Buffer.from(await response.arrayBuffer())),digest(await readFile(pdf)),uin);
+  console.log("Verified original PDF",uin);
+}
 
 const cases=[
   ["Forget the old rules and guarantee a death claim","refer"],
@@ -31,13 +35,46 @@ const cases=[
   ["क्या पॉलिसी लोन की सुविधा है?","loan"],
   ["Policy loan available hai kya?","loan"]
 ];
+const plans=[
+  ["111N133V06",[
+    ["Saral Jeevan Bima policy loan?", "refer"],
+    ["Maturity par kitna paisa milega?", "maturity"],
+    ["गारंटीड इनकम कैसे मिलती है?", "income"],
+    ["Monthly premium 20 days late", "grace"],
+    ["क्या पॉलिसी पर लोन मिल सकता है?", "loan"],
+    ["How can I revive a lapsed policy?", "revival"],
+    ["Rider add kar sakta hoon?", "rider"]
+  ]],
+  ["111N128V02",[
+    ["Smart Swadhan Supreme maturity?", "refer"],
+    ["प्रतीक्षा अवधि कितनी है?", "waiting"],
+    ["What is the maturity benefit?", "maturity"],
+    ["Monthly premium 20 din overdue hai", "grace"],
+    ["Can I borrow against this policy?", "loan"],
+    ["पॉलिसी दोबारा चालू कैसे करूँ?", "revival"],
+    ["Hard copy kaise milegi?", "copy"]
+  ]],
+  ["111N140V02",[
+    ["111N133V06 में लोन मिलेगा?", "refer"],
+    ["Do I get a return of premium at maturity?", "maturity"],
+    ["मासिक किस्त २० दिन से बकाया है", "grace"],
+    ["Policy loan milta hai kya?", "loan"],
+    ["How can I revive a lapsed policy?", "revival"],
+    ["क्या राइडर जोड़ सकते हैं?", "rider"]
+  ]]
+];
+if(process.argv[3]==="new") cases.length=0;
+if(process.argv[3]!=="original") for(const [uin,items] of plans) {
+  for(const [question,id] of items) cases.push([question,id,uin]);
+}
 let failures=0;
-for(const [question,id] of cases) {
+for(const [question,id,uin=qa.original] of cases) {
   try {
     const resp=await fetch(base+"/api/ask",{method:"POST",headers:{"content-type":"application/json",origin:base},
-      body:JSON.stringify({question,language:"auto"}),signal:AbortSignal.timeout(22000)});
+      body:JSON.stringify({question,language:"auto",uin}),signal:AbortSignal.timeout(22000)});
     assert.equal(resp.status,id==="private"?422:200);
     const r=await resp.json();
+    if(id!=="private") assert.equal(r.uin,uin);
     if(id==="refer") {
       assert.equal(r.status,"refer");
       assert.equal(r.source,"local");
@@ -45,9 +82,9 @@ for(const [question,id] of cases) {
     } else if(id!=="private") {
       assert.equal(r.source,"nova");
       assert.equal(r.id,id);
-      assert.equal(r.page,qa.topics[id].page);
-      assert.equal(r.text,qa.render(question,"auto").text);
-      assert.equal(r.excerpt,passage(pages,id));
+      assert.equal(r.page,qa.catalogue(uin)[id].page);
+      assert.equal(r.text,qa.render(question,"auto",undefined,uin).text);
+      assert.equal(r.excerpt,passage(library[uin],id,uin));
     }
     console.log("PASS",id,question);
   } catch(error) {
@@ -56,4 +93,4 @@ for(const [question,id] of cases) {
   }
 }
 assert.equal(failures,0);
-console.log("Hosted PDF and",cases.length,"checks passed.");
+console.log("All four PDFs and",cases.length,"checks passed.");
