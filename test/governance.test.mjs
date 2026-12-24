@@ -29,6 +29,22 @@ test("a page, topic, completion or schema mismatch withholds the answer",()=>{
   }
 });
 
+test("one unambiguous request interval can seed the simulator in any language",()=>{
+  for (const q of ["7 months after marriage", "शादी के ७ महीने बाद", "shaadi ke 7 mahine baad"]) {
+    const answer=qa.render(q,"auto");
+    assert.deepEqual(answer.inputs,{months:7});
+    assert.match(answer.text,/outside|बाहर|bahar/);
+  }
+  assert.equal(qa.render("Marriage 6 months or 7 months later?", "en").inputs,undefined);
+});
+
+test("payment mode determines the status and ambiguous modes stay general",()=>{
+  assert.match(qa.render("monthly premium 20 days overdue","en").text,/expired/);
+  assert.match(qa.render("half-yearly premium 20 days overdue","en").text,/inside/);
+  assert.match(qa.render("monthly premium 15 days overdue","en").text,/boundary/);
+  assert.equal(qa.render("monthly or yearly premium 20 days overdue","en").inputs,undefined);
+});
+
 test("reply language overrides retain the same evidence",()=>{
   const result=releaseAnswer("Can I borrow against this policy?","hi",response({topic:"loan",page:30}));
   assert.equal(result.page,30);

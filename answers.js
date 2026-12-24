@@ -170,6 +170,53 @@ const SabootQA = (() => {
     if (found.length>1) remove("future");
     return found;
   }
+  // Only carry an unambiguous duration into a fictional scenario.
+  // A first written request is different from an acceptance or a payout.
+  function timing(question,id,index) {
+    const q=question.toLowerCase().replace(/[०-९]/g,d=>String(d.charCodeAt(0)-2406));
+    const durations=Array.from(q.matchAll(/(\d+)\s*(days?\b|din\b|दिन|months?\b|mahin[ae]y?\b|महीन[ेाों]*)/g));
+    if(durations.length!==1 || /[.+/-]\d|before|पहले|pehle|not |never |no longer|last year|previously/.test(q)) return {};
+    const [,digits,unit]=durations[0];
+    const n=Number(digits);
+    if(id==="grace" && /^(day|din|दिन)/.test(unit) && n>=1 && n<=60) {
+      const monthly=/monthly|मासिक|हर महीने/.test(q);
+      const half=/half[- ]?yearly|अर्धवार्षिक|छमाही/.test(q);
+      const annual=/yearly|annually|वार्षिक|सालाना/.test(q);
+      if(monthly===(half||annual)) return {};
+      const limit=monthly?15:30;
+      const statements = n===limit ? [
+        "This is the boundary day. Confirm the exact payment cutoff with SBI Life.",
+        "यह अंतिम सीमा का दिन है। भुगतान का सही समय SBI Life से जाँचें।",
+        "Yeh boundary day hai. Payment cutoff SBI Life se confirm karein."
+      ] : n>limit ? [
+        "If still unpaid on day "+n+", the grace period has expired in this example.",
+        n+" दिन बाद भी भुगतान नहीं हुआ है तो इस उदाहरण में मोहलत समाप्त हो चुकी है।",
+        n+" din baad bhi unpaid hai toh is example mein grace period khatam ho gaya hai."
+      ] : [
+        "Day "+n+" is inside the grace period in this example.",
+        "इस उदाहरण में "+n+" दिन मोहलत के अंदर हैं।",
+        "Is example mein "+n+" din grace period ke andar hain."
+      ];
+      return {lead:statements[index],inputs:{days:n,frequency:monthly?"monthly":half?"half":"yearly"}};
+    }
+    if (["marriage","child","house"].includes(id) && /^(month|mahin|मही)/.test(unit) && n<=12) {
+      const statements=n===6?[
+        "A first request exactly six months later is a boundary case. Confirm the cutoff.",
+        "ठीक छह महीने की तारीख पर पहले अनुरोध की समय सीमा की पुष्टि करें।",
+        "Exactly 6 months par pehli request ke liye cutoff confirm karein."
+      ] : n>6?[
+        "A first written request "+n+" months after the event is outside the window.",
+        "घटना के "+n+" महीने बाद पहला लिखित अनुरोध समय सीमा के बाहर है।",
+        "Event ke "+n+" mahine baad pehli written request window ke bahar hai."
+      ] : [
+        "A first written request after "+n+" months is within the window, subject to eligibility.",
+        n+" महीने बाद पहला लिखित अनुरोध समय सीमा में है। पात्रता की शर्तें लागू हैं।",
+        n+" mahine baad pehli written request window mein hai. Eligibility conditions apply hongi."
+      ];
+      return {lead:statements[index],inputs:{months:n}};
+    }
+    return {};
+  }
   function render(question,selected,proposal) {
     const lang=locale(question,selected);
     const index=languages.indexOf(lang);
@@ -180,8 +227,9 @@ const SabootQA = (() => {
       return {status:"refer",lang,text:referrals[index]};
     }
     const isEvent=["marriage","child","house"].includes(id);
-    const text=topic.copy[index]+(isEvent?" "+qualifiers[index]:"");
-    return {status:"supported",id,lang,text,title:topic.title,ref:topic.ref,page:topic.page,event:topic.event,
+    const detail=timing(question,id,index);
+    const text=[detail.lead,topic.copy[index],isEvent?qualifiers[index]:""].filter(Boolean).join(" ");
+    return {status:"supported",id,lang,text,inputs:detail.inputs,title:topic.title,ref:topic.ref,page:topic.page,event:topic.event,
       pages:isEvent || id==="future"?[topic.page,topic.page===25?26:25]:id==="spouse"?[27,31]:[topic.page]};
   }
   return {topics,languages,locale,candidates,render};

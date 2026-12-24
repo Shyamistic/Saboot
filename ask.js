@@ -125,7 +125,7 @@ actions.proofAnswer=()=>{
 };
 actions.tryEvent=()=>{
   if(!last?.result.event) return;
-  state={...defaults,event:last.result.event};
+  state={...defaults,event:last.result.event,...last.result.inputs};
   drawInputs();
   changePage("simulator");
   toast("Illustrative inputs loaded. Set your own dates and amounts.");
