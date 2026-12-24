@@ -62,6 +62,7 @@ function displayAnswer(input,result) {
   sources.innerHTML=supported?`<div class="row"><h2>Answer evidence</h2>${icon("book")}</div>
     <div class="source-doc">${icon("file")}<div><strong>${policy.name}</strong><p>UIN ${policy.uin}</p></div></div>
     <h3>${result.title}</h3><p class="source-ref">Part C · ${result.ref}</p>
+    ${result.excerpt ? `<blockquote lang="en">${escapeHTML(result.excerpt)}</blockquote>` : ""}
     <div class="buttons">${result.pages.map(page=>pdfLink(page)).join("")}</div>
     <hr><h3>Governance check</h3>
     <p class="checkline">${icon("check")} ${result.source==="nova"?"Nova and local rules agree":"Local topic matched"}</p>
@@ -99,7 +100,7 @@ async function submitQuestion(input) {
       if(expected.id!==result.id || expected.page!==result.page || expected.text!==result.text) {
         throw new Error("The answer failed the local policy check.");
       }
-      result={...expected,source:result.source};
+      result={...expected,source:result.source,excerpt:result.excerpt};
     } else result={...SabootQA.render("",SabootQA.locale(input,language)),source:result.source};
     displayAnswer(input,result);
     question.value="";

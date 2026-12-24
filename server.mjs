@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { BedrockRuntimeClient, ConverseCommand } from "@aws-sdk/client-bedrock-runtime";
-import { novaInput, readPolicy, releaseAnswer } from "./grounding.mjs";
+import { novaInput, passage, readPolicy, releaseAnswer } from "./grounding.mjs";
 import qa from "./answers.js";
 
 const port = Number(process.env.PORT || 4173);
@@ -51,7 +51,9 @@ async function ask(req,res) {
   res.on("close",()=>controller.abort());
   try {
     const response=await client.send(new ConverseCommand(novaInput(q,pages,model)),{abortSignal:controller.signal});
-    json(res,200,releaseAnswer(q,data.language,response));
+    const answer = releaseAnswer(q,data.language,response);
+    if (answer.status === "supported") answer.excerpt = passage(pages,answer.id);
+    json(res,200,answer);
   } catch (error) {
     console.warn("Nova unavailable:",error.name);
     json(res,503,{error:"Nova is unavailable. Check AWS credentials, model access and network."});

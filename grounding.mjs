@@ -4,6 +4,33 @@ import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import qa from "./answers.js";
 
 const expected = "d68dde058962d0ba31e67ef09b68d1d31a9a5fede77964038e3f1025609c649b";
+// Each excerpt must come from the parsed PDF, never from model output.
+const passages = {
+  marriage: ["3.5.1. On marriage", "3.5.2."],
+  child: ["3.5.2. On live birth", "3.5.3."],
+  house: ["3.5.4. On purchase", "3.5.5."],
+  future: ["3.1. Under this option", "3.2."],
+  increasing: ["2.1. Under this option", "2.2."],
+  level: ["1.1. Under this option", "2. Increasing"],
+  frequency: ["1.4. The Premium", "Change in Premium"],
+  partial: ["1.6. If", "No interest"],
+  grace: ["9.1. You can pay", "9.3."],
+  revival: ["12.1. You can revive", "12.2."],
+  loan: ["13.1. Your Policy", "14. Issuance"],
+  copy: ["14.1. If You wish", "15."],
+  maturity: ["6.1. There is no", "8. Rider"],
+  rider: ["8.1. You are eligible", "Eligible Riders can"],
+  spouse: ["4.1. This is an Optional", "4.2."],
+  claim: ["1.1 The Claimant", "1.2 We"]
+};
+export function passage(pages, id) {
+  const text = pages[qa.topics[id].page];
+  const [start, end] = passages[id];
+  const from = text.indexOf(start);
+  const to = text.indexOf(end, from + start.length);
+  if (from < 0 || to <= from || to - from > 400) throw new Error("Missing source for " + id);
+  return text.slice(from, to).trim();
+}
 const anchors = {
   24: ["Premium Frequency", "partial payment"],
   25: ["Level Cover Benefit", "Increasing Cover", "Future Proofing"],
@@ -38,6 +65,7 @@ export async function readPolicy(file = new URL("./assets/smart-shield-plus.pdf"
   } finally {
     await task.destroy();
   }
+  for (const id of Object.keys(qa.topics)) passage(pages,id);
   return Object.freeze(pages);
 }
 
