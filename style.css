@@ -219,6 +219,59 @@ dialog::backdrop{background:#08173866;backdrop-filter:blur(4px)}
   .hero-copy .amount.small{font-size:21px}
   .art{width:37%}
 }
+.ask-layout{display:grid;grid-template-columns:minmax(0,1.68fr) minmax(320px,1fr);align-items:start;gap:24px}
+.conversation{overflow:hidden}
+.ask-bar{padding:18px 26px;border-bottom:1px solid var(--line)}
+#connection{font-weight:550;color:var(--text);font-size:13px}
+.welcome{position:relative;isolation:isolate;background:linear-gradient(110deg,#edf4ff,#dceaff);border-radius:16px;padding:25px 32% 25px 23px;overflow:hidden}
+.welcome .art{width:30%;right:1%;bottom:-16%}
+.welcome h2{font-size:24px;margin-bottom:6px}
+#exchange{padding:22px 26px 12px;overflow-wrap:anywhere}
+.prompts{display:grid;gap:9px;margin-top:18px}
+.prompts button{font-size:15px;border:1px solid var(--line);border-radius:12px;padding:13px;text-align:left;font-weight:550;justify-content:flex-start}
+.prompts button:hover{background:var(--wash);border-color:#95b5ff}
+.prompts svg,.checkline svg,.source-doc svg,#sources>.row svg{color:var(--blue)}
+.prompts svg:last-child{margin-left:auto;width:16px}
+.sr{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+#ask-form{margin:10px 26px 0;border:1px solid #bbcbe9;border-radius:15px;padding:10px 13px 12px;box-shadow:0 3px 10px #183a7710}
+#ask-form:focus-within{border-color:#457de9;box-shadow:0 0 0 3px #eef4ff}
+#ask-form textarea{margin:0;border:0;padding:4px;box-shadow:none;outline:none;resize:none}
+.locale{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--quiet)}
+.locale select{margin:0;padding:6px 10px;appearance:auto;color:var(--ink);min-height:34px;width:auto}
+#send{min-height:40px;padding:8px 14px}
+#send:disabled{opacity:.6}
+#privacy{margin:12px 26px 20px;display:block;font-size:12px}
+.source-doc{display:flex;gap:13px;align-items:center;margin:20px 0}
+.source-doc p,.source-ref{font-size:13px;margin-top:4px}
+.source-doc svg{box-sizing:content-box;padding:11px;background:var(--wash);border-radius:12px;width:22px;height:22px}
+.steps{padding-left:22px;color:var(--text)}
+.steps li{padding:0 0 12px 4px}
+.steps li::marker{font-weight:700;color:var(--blue)}
+.bubble{padding:14px 19px;border-radius:18px 18px 3px 18px;background:#e8f0ff;margin:0 0 24px auto;width:fit-content;max-width:92%}
+.reply{font-size:17px;color:var(--ink);line-height:1.7;margin:14px 0}
+.checkline{display:flex;align-items:center;gap:10px;margin:14px 0;font-size:14px}
+.checkline svg{color:#0c8567}
+dd,.collection p,#proof{overflow-wrap:anywhere}
+@media(max-width:1090px){nav{gap:11px}nav a{font-size:14px}}
+@media(max-width:960px){
+  .ask-layout{grid-template-columns:1fr;gap:14px}
+  nav a .icon{display:none}
+}
+@media(max-width:600px){
+  .ask-bar{padding:14px}
+  #connection{font-size:11px}
+  #exchange{padding:14px 14px 6px}
+  #ask-form{margin:8px 14px}
+  #privacy{margin:8px 14px 18px}
+  .welcome{padding:18px 28% 18px 14px}
+  .welcome h2{font-size:20px}
+  .welcome p,.prompts button{font-size:14px}
+  .welcome .art{bottom:0}
+  nav a{font-size:clamp(10px,2.95vw,13px);padding-inline:0}
+  #send{font-size:12px;padding:7px 10px}
+  .locale select{font-size:13px}
+  #ask-form .row{gap:5px}
+}
 @media print{
   @page{margin:15mm}
   body,html{background:white}

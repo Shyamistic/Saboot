@@ -60,7 +60,9 @@ export function novaInput(question, pages, modelId) {
       "For payment grace or lapse use grace. For restarting a lapsed policy use revival.",
       "If unrelated, multiple independent requests, asking for a personal decision, or unsupported, return {\"topic\":\"other\",\"page\":0}.",
       "Return only strict JSON with two keys: topic (catalogue ID) and page (number from catalogue). Never write advice.",
-      catalogue, evidence
+      evidence, "Authoritative routing catalogue. Columns: ID | meaning | page | clause numbers.",
+      catalogue, "The page must be between 24 and 31 for any supported result. Never use a section or clause number as a page.",
+      'Example: {"topic":"grace","page":28}. Only use this example if asked about unpaid premiums or the grace period.'
     ].join("\n")}],
     messages: [{role:"user",content:[{text:JSON.stringify({question})}]}],
     inferenceConfig: {maxTokens: 70, temperature: 0}

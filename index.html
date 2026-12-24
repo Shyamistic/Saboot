@@ -7,7 +7,9 @@
   <title>Saboot · What-if simulator</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="policy.js"></script>
+  <script defer src="answers.js"></script>
   <script defer src="app.js"></script>
+  <script defer src="ask.js"></script>
 </head>
 <body>
   <header>
@@ -17,6 +19,7 @@
         Saboot
       </a>
       <nav aria-label="Main">
+        <a href="#ask"><i data-icon="chat"></i>Ask Saboot</a>
         <a href="#simulator"><i data-icon="sliders"></i>Simulator</a>
         <a href="#governance"><i data-icon="shield"></i>AI governance</a>
         <a href="#cards"><i data-icon="cards"></i>Proof cards<span id="count"></span></a>
@@ -32,6 +35,29 @@
       <div><h1 id="title">What-if simulator</h1><p id="subtitle">See how life events could change your insurance cover.</p></div>
       <button class="policy" data-action="library"><i data-icon="file"></i>SBI Life – Smart Shield Plus<i data-icon="down"></i></button>
     </div>
+    <section id="ask" hidden>
+      <div class="ask-layout">
+        <div class="panel conversation">
+          <div class="ask-bar row">
+            <span class="stamp"><i data-icon="shield"></i>Saboot</span>
+            <span id="connection">Checking connection…</span>
+          </div>
+          <div id="exchange" aria-live="polite"></div>
+          <form id="ask-form">
+            <label class="sr" for="question">Ask about Smart Shield Plus</label>
+            <textarea id="question" rows="2" maxlength="450" required placeholder="Ask in English, हिन्दी or Hinglish…"></textarea>
+            <div class="row">
+              <label class="locale">Reply in
+                <select id="locale"><option value="auto">Auto</option><option value="en">English</option><option value="hi">हिन्दी</option><option value="mix">Hinglish</option></select>
+              </label>
+              <button class="primary" id="send" type="submit">Ask Saboot <i data-icon="arrow"></i></button>
+            </div>
+          </form>
+          <p id="privacy" class="note"></p>
+        </div>
+        <aside class="panel pad" id="sources"></aside>
+      </div>
+    </section>
     <section id="simulator" class="grid">
       <div class="panel setup">
         <div class="row"><h2>Your scenario</h2><button class="link" data-action="reset"><i data-icon="reset"></i>Reset</button></div>
@@ -49,7 +75,7 @@
     </section>
     <section id="governance" hidden></section>
     <section id="cards" hidden></section>
-    <footer><span><i data-icon="lock"></i>Fictional scenarios · Stored on this device</span><span>Independent prototype · UIN 111N150V01</span></footer>
+    <footer><span><i data-icon="lock"></i>Proof cards saved on this device</span><span>Saboot 1.0 · Independent prototype · UIN 111N150V01</span></footer>
   </main>
   <dialog aria-labelledby="modal-title"><div class="modal-top row"><h2 id="modal-title"></h2><button class="plain" data-action="close" aria-label="Close"><i data-icon="x"></i></button></div><div id="modal-content"></div></dialog>
   <div id="toast" role="status" hidden></div>

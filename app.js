@@ -1,5 +1,6 @@
 const $ = selector => document.querySelector(selector);
 const icons = {
+  chat:'M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-6 4v-4a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2 M7 9h10 M7 13h6',
   sliders:'M4 6h8m4 0h4M4 18h3m4 0h9M4 12h2m4 0h10 M16 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0 M10 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0 M11 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
   shield:'M12 2 21 6v6q0 6-9 10-9-4-9-10V6Z m-4 10 3 3 5-6',
   cards:'M5 6V4h14v2M4 9h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2 M6 13h5 M6 17h8',
@@ -220,6 +221,9 @@ function saveCard() {
     result:r, facts:facts(state), notes:assumptions(state), version:policy.version,
     check:fromReview?"Draft matched checked wording":"Generated from policy rules",
     documents:r.allowed && state.event!=="premium"?events[state.event].evidence:""};
+  storeCard(card);
+}
+function storeCard(card) {
   cards=[card,...cards];
   persist();
   showProof(card);
@@ -315,12 +319,13 @@ async function copyCard() {
   }
 }
 const pages={
+  ask:["Ask Saboot","Get a clause-backed explanation in English, Hindi or Hinglish."],
   simulator:["What-if simulator","See how life events could change your insurance cover."],
   governance:["AI governance","Check an AI or adviser statement against your current scenario."],
   cards:["Proof cards","Revisit the scenarios and policy evidence saved in this browser."]
 };
 function route() {
-  const key=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):"simulator";
+  const key=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):"ask";
   if(dialog.open) dialog.close();
   for(const name of Object.keys(pages)) {
     $("#"+name).hidden=name!==key;
@@ -357,7 +362,7 @@ const actions={
   example:()=>{ $("#draft").value=exampleDraft(); checkDraft(); },
   help:()=>modal("About Saboot",`<p>Explore one fictional SBI Life Smart Shield Plus policy. Change an event, timing or plan option to see what affects the result.</p>
     <h3>What does the check cover?</h3><p>The rule engine checks common wording risks and only releases its own scenario text. It cannot interpret every sentence or approve claims.</p>
-    <h3>Where does my data go?</h3><p>Inputs stay in your browser. Use fictional details. Cards are saved locally and may be lost if browser data is cleared. Export a copy to keep it.</p>${action("library","Open policy library","book")}`),
+    <h3>Where does my data go?</h3><p>Online questions go to Amazon Bedrock. Avoid personal details. Simulation and adviser checks run locally. Cards stay in this browser until deleted or browser data is cleared.</p>${action("library","Open policy library","book")}`),
   remove:()=>{
     cards=cards.filter(c=>c.id!==currentCard.id);
     persist();
