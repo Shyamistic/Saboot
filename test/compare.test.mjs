@@ -10,6 +10,19 @@ import {studyResult} from "../study.mjs";
 import {service} from "../service.mjs";
 
 const library=await readLibrary();
+test("hosted page loads a single versioned script with the reader before Ask",async()=>{
+  const handle=service(library,()=>false,{});
+  const get=path=>handle({method:"GET",path});
+  const html=Buffer.from((await get("/")).body,"base64").toString();
+  assert.equal(html.match(/<script /g).length,1);
+  assert.match(html,/saboot\.js\?v=[a-f0-9]{16}/);
+  const bundle=await get("/saboot.js");
+  assert.match(bundle.headers["Cache-Control"],/max-age/);
+  const code=Buffer.from(bundle.body,"base64").toString();
+  assert.ok(code.indexOf("const reader=")>0);
+  assert.ok(code.indexOf("const reader=")<code.indexOf("actions.saveReport=reader.save"));
+  assert.ok(!code.includes("process.env"));
+});
 const [shield,platina,saral,swadhan]=x.all;
 const report=(q,u=shield,lang="auto",compare)=>{
   const plan=x.plan(q,u,compare);

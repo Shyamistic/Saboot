@@ -1,4 +1,5 @@
 import { gzipSync } from "node:zlib";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { BedrockRuntimeClient, ConverseCommand } from "@aws-sdk/client-bedrock-runtime";
 import { novaInput, passage, releaseAnswer } from "./grounding.mjs";
@@ -17,13 +18,34 @@ const json=(statusCode,data)=>({statusCode,headers:{...headers,"Content-Type":"a
 const region=process.env.AWS_REGION || "ap-south-1";
 const model=process.env.BEDROCK_MODEL_ID || "apac.amazon.nova-lite-v1:0";
 
+// Switching UIN reloads the document. Serve the deferred scripts in the same
+// order as file mode, using one cacheable URL per release instead of ten GETs.
+async function webBundle(){
+  const read=name=>readFile(new URL(name,import.meta.url),"utf8");
+  const html=await read("index.html");
+  const tag=/<script defer src="([\w-]+\.js)"><\/script>/g;
+  const scripts=[...html.matchAll(tag)].map(m=>m[1]);
+  if(!scripts.length || scripts.some(name=>!assets.includes(name))) throw new Error("Unexpected browser source");
+  const source=(await Promise.all(scripts.map(read))).join("\n;\n");
+  const css=await read("style.css");
+  const version=createHash("sha256").update(source).update(css).digest("hex").slice(0,16);
+  let first=true;
+  const index=html.replace(tag,()=>{
+    if(!first)return "";
+    first=false;
+    return '<script defer src="saboot.js?v='+version+'"></script>';
+  }).replace('href="style.css"','href="style.css?v='+version+'"');
+  return {"index.html":Buffer.from(index),"saboot.js":Buffer.from(source),"style.css":Buffer.from(css)};
+}
+const browserFiles=await webBundle();
+
 export function service(pages, reserve, client=new BedrockRuntimeClient({region,maxAttempts:1})) {
   return async function handle({method,path,origin,headers:incoming={},body=""}) {
     if (method==="GET") {
       if(path==="/api/status") return json(200,{region,model,uins:Object.keys(qa.products),version:"1.3.0"});
       const file=path==="/"?"index.html":path.slice(1);
-      if (!assets.includes(file)) return json(404,{error:"Unknown path"});
-      const contents=await readFile(new URL(file,import.meta.url));
+      if (!assets.includes(file) && !Object.hasOwn(browserFiles,file)) return json(404,{error:"Unknown path"});
+      const contents=browserFiles[file]??await readFile(new URL(file,import.meta.url));
       // API Gateway's base64 Lambda response must fit in 6 MB.
       if(contents.length>4400000 && process.env.AWS_LAMBDA_FUNCTION_NAME) {
         if(!/\bgzip\b/.test(incoming["accept-encoding"]||"")) {
@@ -33,7 +55,7 @@ export function service(pages, reserve, client=new BedrockRuntimeClient({region,
         return {statusCode:200,headers:{...headers,"Content-Type":"application/pdf","Content-Encoding":"gzip",Vary:"Accept-Encoding"},
           isBase64Encoded:true,body:gzipSync(contents).toString("base64")};
       }
-      const cache=file.startsWith("assets/")?"public, max-age=86400":"no-store";
+      const cache=file.startsWith("assets/")||file==="saboot.js"||file==="style.css"?"public, max-age=86400":"no-store";
       return {statusCode:200,headers:{...headers,"Content-Type":mime[file.split(".").pop()],"Cache-Control":cache},
         isBase64Encoded:true,body:contents.toString("base64")};
     }
