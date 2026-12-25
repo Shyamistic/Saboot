@@ -1,28 +1,10 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import quotes from "./quotes.js";
 import fingerprintsByTopic from "./evidence.js";
 import qa from "./answers.js";
 
 const expected = "d68dde058962d0ba31e67ef09b68d1d31a9a5fede77964038e3f1025609c649b";
-// Each excerpt must come from the parsed PDF, never from model output.
-const passages = {
-  marriage: ["3.5.1. On marriage", "3.5.2."],
-  child: ["3.5.2. On live birth", "3.5.3."],
-  house: ["3.5.4. On purchase", "3.5.5."],
-  future: ["3.1. Under this option", "3.2."],
-  increasing: ["2.1. Under this option", "2.2."],
-  level: ["1.1. Under this option", "2. Increasing"],
-  frequency: ["1.4. The Premium", "Change in Premium"],
-  partial: ["1.6. If", "No interest"],
-  grace: ["9.1. You can pay", "9.3."],
-  revival: ["12.1. You can revive", "12.2."],
-  loan: ["13.1. Your Policy", "14. Issuance"],
-  copy: ["14.1. If You wish", "15."],
-  maturity: ["6.1. There is no", "8. Rider"],
-  rider: ["8.1. You are eligible", "Eligible Riders can"],
-  spouse: ["4.1. This is an Optional", "4.2."],
-  claim: ["1.1 The Claimant", "1.2 We"]
-};
 const fingerprints={
   "111N150V01":expected,
   "111N133V06":"cb62ac1a3892063d5daef97601012b3185406a09585f42adebf6d942aa2cb8aa",
@@ -40,31 +22,8 @@ export function passage(pages, id,uin=qa.original) {
       throw new Error("Invalid evidence for "+uin+" "+id+" page "+n);
     return source.slice(from,to).trim();
   }).join(" […] ");
-  const text = pages[qa.topics[id].page];
-  const [start, end] = passages[id];
-  const from = text.indexOf(start);
-  const to = text.indexOf(end, from + start.length);
-  if (from < 0 || to <= from || to - from > 400) throw new Error("Missing source for " + id);
-  const primary=text.slice(from, to).trim();
-  // Pair the amount or deadline with the actual condition that limits it.
-  const condition=["marriage","house","child"].includes(id)
-    ? ["3.9. It is Your","3.11."] : id==="grace" ? ["9.4. Your Policy","9.6."] : null;
-  if (!condition) return primary;
-  const next=text.indexOf(condition[0],to);
-  const endCondition=text.indexOf(condition[1],next);
-  if (next<0 || endCondition<=next || endCondition-next>650) throw new Error("Missing condition for "+id);
-  return primary+" […] "+text.slice(next,endCondition).trim();
+  throw new Error('Missing clause anchors');
 }
-const anchors = {
-  24: ["Premium Frequency", "partial payment"],
-  25: ["Level Cover Benefit", "Increasing Cover", "Future Proofing"],
-  26: ["3.5.1", "3.5.2", "3.5.4", "3.10", "3.11", "3.12"],
-  27: ["Better Half Benefit"],
-  28: ["Survival Benefit", "Maturity Benefit", "Rider Benefit", "Grace Period", "10.3"],
-  30: ["Revival Period", "Policy Loan", "physical copy"],
-  31: ["Exclusions for Better Half", "Death Claim"]
-};
-
 export async function readLibrary(bundle) {
   const library={};
   for(const uin of Object.keys(qa.products)) {
@@ -80,8 +39,7 @@ export async function readPolicy(file, extracted, uin=qa.original) {
   if (createHash("sha256").update(bytes).digest("hex") !== fingerprints[uin]) {
     throw new Error("Policy version mismatch. Review the new PDF and mappings before serving answers.");
   }
-  const required=uin===qa.original?anchors:Object.fromEntries(
-    Object.values(product.topics).flatMap(t=>t.pages.map(n=>[n,["Page "+n+" of "+product.count]])));
+  const required=Object.fromEntries(Object.values(qa.catalogue(uin)).flatMap(t=>t.pages.map(n=>[n,["Page "+n+" of "+product.count]])));
   const pages=extracted || await extractPages(bytes,required,product.count);
   for (const [number, checks] of Object.entries(required)) {
     const compact=pages[number].replace(/\s/g,"").toLowerCase();
@@ -93,7 +51,7 @@ export async function readPolicy(file, extracted, uin=qa.original) {
   }
   for (const id of Object.keys(qa.catalogue(uin))) {
     const digest=createHash("sha256").update(passage(pages,id,uin)).digest("hex");
-    if(digest!==fingerprintsByTopic[uin][id]) throw new Error("Policy excerpt mismatch: "+uin+" "+id);
+    if(digest!==fingerprintsByTopic[uin][id] || quotes[uin][id]!==passage(pages,id,uin)) throw new Error("Policy excerpt mismatch: "+uin+" "+id);
   }
   return Object.freeze(pages);
 }
@@ -143,7 +101,7 @@ export function novaInput(question, library, modelId,uin=qa.original) {
   };
 }
 
-export function releaseAnswer(question, language, response, uin=qa.original) {
+export function parseProposal(response) {
   const content = response?.output?.message?.content;
   let proposal;
   if (response?.stopReason === "end_turn" && Array.isArray(content) && content.length === 1 && typeof content[0]?.text === "string" && Object.keys(content[0]).length === 1) {
@@ -151,6 +109,10 @@ export function releaseAnswer(question, language, response, uin=qa.original) {
     const fenced=/^```json\s+(\{[^\x60]*\})\s+```$/i.exec(raw);
     try { proposal = JSON.parse(fenced?.[1]??raw); } catch { /* Unstructured output is withheld. */ }
   }
+  return proposal;
+}
+export function releaseAnswer(question, language, response, uin=qa.original) {
+  const proposal=parseProposal(response);
   const valid = proposal && typeof proposal.topic === "string" && Number.isInteger(proposal.page)
     && proposal.uin===uin && Object.keys(proposal).length === 3;
   const result = qa.render(question, language, valid ? proposal : {topic:"other",page:0},uin);

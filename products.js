@@ -4,7 +4,7 @@ const SabootProducts=(()=>{
   const docs="https://www.sbilife.co.in/documents/d/sbil/";
   function plan(uin,label,file,count,start,path,alias,topics,rate=0) {
     return {uin,label,name:"SBI Life – "+label,pdf:"assets/"+file+".pdf",count,start,
-      official:docs+path,alias,topics,rate,version:"Saboot 1.2"};
+      official:docs+path,alias,topics,rate,version:"Saboot 1.3"};
   }
   function topic(title,ref,parts,copy,event) {
     return {title,ref,parts,copy,event,page:parts[0][0],pages:[...new Set(parts.map(p=>p[0]))]};

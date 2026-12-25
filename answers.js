@@ -3,9 +3,10 @@
 // is rendered from this catalogue, including during a provider outage.
 const SabootQA = (() => {
   const products=typeof module!=="undefined"?require("./products.js"):SabootProducts;
+  const additions=typeof module!=="undefined"?require("./clauses.js"):SabootClauses;
   const original="111N150V01";
   function catalogue(uin) {
-    return uin===original ? topics : Object.hasOwn(products,uin) ? products[uin].topics : {};
+    return Object.hasOwn(catalogues,uin)?catalogues[uin]:{};
   }
   // Strip only the selected version. A foreign or ambiguous plan must never
   // inherit the current plan's loan, maturity or grace answer.
@@ -152,6 +153,12 @@ const SabootQA = (() => {
     }
   };
 
+  const catalogues={};
+  for(const [uin,product] of Object.entries(products)) {
+    const cat={...(uin===original?topics:product.topics)};
+    for(const [key,entry] of Object.entries(additions[uin])) cat[key]={...cat[key],...entry};
+    catalogues[uin]=cat;
+  }
   const qualifiers = [
     "The increase is not automatic. This requires the Regular Pay Future Proofing option, from the first anniversary, subject to eligibility. Apply in writing within six months. Higher cover and premium start on the policy anniversary on or after written acceptance.",
     "बढ़ोतरी अपने आप नहीं होती। नियमित भुगतान वाला फ्यूचर प्रूफिंग विकल्प और पहली वर्षगाँठ से पात्रता ज़रूरी है। छह महीने के भीतर लिखित अनुरोध दें। लिखित स्वीकृति के दिन या उसके बाद आने वाली पहली पॉलिसी वर्षगाँठ से कवर और प्रीमियम बढ़ते हैं।",
@@ -281,6 +288,6 @@ const SabootQA = (() => {
     return {status:"supported",uin,id,lang,text,inputs:detail.inputs,title:topic.title,ref:topic.ref,page:topic.page,event:canSimulate?topic.event:undefined,
       pages:topic.pages || (isEvent || id==="future"?[topic.page,topic.page===25?26:25]:id==="spouse"?[27,31]:[topic.page])};
   }
-  return {products,original,catalogue,scope,topics,languages,locale,candidates,render,sensitive};
+  return {products,original,catalogue,scope,normalize,qualifiers,timing,topics,languages,locale,candidates,render,sensitive};
 })();
 if (typeof module !== "undefined") module.exports=SabootQA;

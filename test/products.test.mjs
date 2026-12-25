@@ -21,7 +21,7 @@ const examples={
   copy:["How do I get a hard copy?","हार्ड कॉपी कैसे मिलेगी?","Hard copy kaise milegi?"]
 };
 
-test("all 33 topic mappings are present in the correct pinned document",async()=>{
+test("all 79 topic mappings are present in the correct pinned document",async()=>{
   let n=0;
   for(const {uin} of plans) {
     for(const [key,t] of Object.entries(qa.catalogue(uin))) {
@@ -36,7 +36,7 @@ test("all 33 topic mappings are present in the correct pinned document",async()=
     await assert.rejects(readPolicy(new URL("../"+foreign.pdf,import.meta.url),undefined,uin),/mismatch/);
     await assert.rejects(readPolicy(undefined,library[foreign.uin],uin));
   }
-  assert.equal(n,33);
+  assert.equal(n,79);
   const swapped={...library["111N133V06"]};
   swapped[25]=swapped[25].replace("110% of the Total Premiums Paid","100% of the Total Premiums Paid");
   await assert.rejects(readPolicy(undefined,swapped,"111N133V06"),/excerpt mismatch/);
