@@ -290,3 +290,59 @@ dd,.collection p,#proof{overflow-wrap:anywhere}
 .doc a.secondary{display:inline-flex;align-items:center;text-decoration:none}
 .doc .clause b .link{font-size:inherit;display:inline;padding:0}
 @media(max-width:600px){.policy-picker{min-width:0;width:100%}.policy-picker select{font-size:15px}}
+
+/* The comparison reader uses the same cards on the Ask screen and in the policy picker. */
+.open-study{display:flex;width:100%;gap:9px;margin:16px 0 0;padding:12px 14px;border-radius:12px;background:#164fd7;color:white;justify-content:flex-start;font-size:15px;font-weight:650}
+.open-study:hover{background:#103eae}
+.open-study small{color:#e5edff;margin-left:auto;font-size:12px}
+.open-study+.prompts{margin-top:10px}
+#sources .prompts button{font-size:14px;line-height:1.5;padding:10px 12px}
+dialog:has(#study){width:min(1030px,95vw)}
+#study .row{gap:12px;flex-wrap:wrap}
+#study-lang{width:auto;padding:7px 14px;min-height:36px;appearance:auto;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin:11px 0 15px}
+.chip{display:block;position:relative;cursor:pointer;max-width:100%;margin:0}
+.chip input{width:1px;height:1px;position:absolute;opacity:0;pointer-events:none}
+.chip span{display:block;font-weight:550;border:1px solid #d6e0ee;border-radius:40px;font-size:13px;color:#425775;padding:8px 13px}
+.plans .chip span{border-radius:10px;font-size:14px}
+.chip input:checked+span{color:#124cc7;border-color:#8eb4ff;background:#edf4ff}
+.chip input:checked+span:before{content:"✓";margin-right:6px}
+.chip input:focus-visible+span{outline:3px solid #7297ef;outline-offset:2px}
+.chip:hover span{border-color:#91b1f5}
+#study .more-topics{margin:0;border:none;padding:0}
+.more-topics summary,.policy-cell summary{cursor:pointer;color:#2158d4;font-size:14px;display:list-item;text-align:left;padding:4px 0;font-weight:600}
+#study-form{padding:16px 18px;background:#f0f5ff;border-radius:14px;margin:18px 0 22px}
+#study-form label{font-weight:650;font-size:14px}
+.study-input{display:flex;align-items:center;gap:10px;margin-top:10px}
+.study-input input{min-height:44px;border:1px solid #bfcfea;color:inherit;border-radius:10px;padding:10px 12px;min-width:0;flex:1;font:inherit;background:white}
+.study-input .primary{white-space:nowrap}
+#study button:disabled{opacity:.5;cursor:default}
+#ask.studying .ask-layout{grid-template-columns:1fr}
+#ask.studying #sources{display:none}
+#ask.studying #exchange{scroll-margin-top:12px}
+#ask.studying .reply,#study-results{font-size:15px;line-height:1.58}
+#ask.studying #ask-form{margin-top:18px}
+.study-row{margin-top:20px}
+.study-row h3{font-size:18px;letter-spacing:-.3px;margin-bottom:10px}
+.study-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.study-columns.single{grid-template-columns:1fr}
+.policy-cell{background:white;border:1px solid #dae3f3;padding:18px;border-radius:14px;min-width:0;overflow-wrap:anywhere}
+.policy-cell.gap{background:#f8f9fc;color:#586781;border-style:dashed}
+.citation-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between}
+.citation-head strong{color:#15386b}
+.citation-head small{font-size:12px;font-variant-numeric:tabular-nums;background:#f1f5fc;border-radius:6px;padding:3px 7px}
+.policy-cell p{margin:10px 0;color:#324766}
+.policy-cell .calc{font-size:16px;font-weight:700;color:#07694d;background:#eefaf5;padding:10px 13px;margin-top:10px;border-radius:9px}
+.policy-cell details{margin-top:10px;padding:8px 0 0;border-top:1px solid #e8edf5}
+.policy-cell blockquote{font-size:14px;line-height:1.55}
+.policy-cell blockquote .link{display:inline-block;margin-top:6px;text-decoration:underline}
+@media(max-width:720px){
+ .study-columns{grid-template-columns:1fr}
+ .study-input{align-items:stretch;flex-direction:column}
+ .study-input input{font-size:16px;width:100%}
+ .policy-cell,#study-form{padding:13px}
+ .chip span,.plans .chip span{font-size:12px;padding:7px 10px}
+ .open-study{font-size:14px;gap:6px}
+ .open-study small{font-size:11px}
+}
+@media(max-width:380px){.open-study small{display:none}.open-study svg:last-child{margin-left:auto}}

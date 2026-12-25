@@ -182,14 +182,7 @@ function library() {
     (shieldPlan?pdfLink(4,true):""));
 }
 
-function comparePlans() {
-  const rows=Object.values(SabootProducts).map(p=>{
-    const topics=SabootQA.catalogue(p.uin);
-    return `<div class="doc"><div class="row"><h3>${p.label}</h3>${p===policy?'<span class="badge good">Selected</span>':'<a class="link" href="?uin='+p.uin+'#ask">Select plan</a>'}</div>
-      <p>UIN ${p.uin}</p>${["maturity","loan"].map(key=>`<div class="clause"><b>${key==="loan"?"Policy loan":"Maturity"} · <a class="link" href="${p.pdf}#page=${topics[key].page}" target="_blank" rel="noopener">p. ${topics[key].page}</a></b><p>${topics[key].copy[0]}</p></div>`).join("")}</div>`;
-  });
-  modal("Compare policy rules",'<p>Check your schedule for the exact UIN. Each rule below links to its own policy document.</p>'+rows.join(""));
-}
+function comparePlans() { reader.open(); }
 function evidence() {
   const r=evaluate(state);
   const e=events[state.event];
@@ -383,7 +376,7 @@ async function copyCard() {
   }
 }
 const pages={
-  ask:["Ask Saboot","Get a clause-backed explanation in English, Hindi or Hinglish."],
+  ask:["Ask Saboot","Ask in English, Hindi or Hinglish. Compare answers clause by clause."],
   simulator:["What-if simulator",shieldPlan?"See how life events could change your insurance cover.":savings?"Explore maturity benefits, borrowing limits and missed payments.":"Explore the waiting period and missed premium rules."],
   governance:["AI governance","Check an AI or adviser statement against your current scenario."],
   cards:["Proof cards","Saved for "+policy.label+" in this browser. Switch plans to see other cards."]

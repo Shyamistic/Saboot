@@ -27,21 +27,27 @@ const local = location.protocol === "file:";
 let endpoint = false;
 let last = null;
 let busy = false;
+let pendingComparison;
+actions.saveReport=reader.save;
 
 function welcome() {
+  reader.reset();
+  pendingComparison=undefined;
   answerPane.innerHTML = `<div class="welcome">
     <div class="art ${shieldPlan?"marriage":"premium"}"></div>
     <h2>What would you like to know?</h2>
-    <p>Ask about a benefit, deadline or condition in ${policy.label}.</p></div>
+    <p>Ask about ${policy.label} or name two plans to compare.</p></div>
+    <button class="open-study" data-action="comparePlans">${icon("sliders")} Compare policies <small>4 plans · ${Object.keys(SabootExplore.labels).length} topics</small>${icon("arrow")}</button>
     <div class="prompts">${suggestions.map(([symbol,label],i)=>`<button data-question="${i}">${icon(symbol)}<span>${label}</span>${icon("arrow")}</button>`).join("")}</div>`;
   sources.innerHTML = `<div class="row"><h2>Policy source</h2>${icon("book")}</div>
     <div class="source-doc">${icon("file")}<div><strong>${policy.name}</strong><p>UIN ${policy.uin} · ${policy.count} pages</p></div></div>
-    <div class="buttons">${pdfLink(policy.start)}${action("comparePlans","Compare policy rules","sliders","link")}</div>
+    <div class="buttons">${pdfLink(policy.start)}${action("library","Browse policies","book","link")}</div>
     <hr><h3>How answers are checked</h3>
-    <ol class="steps"><li>Check the product and UIN, then identify one topic.</li>
-    <li>Match it to the document page and clause.</li>
+    <ol class="steps"><li>Identify the policies and topics in your question.</li>
+    <li>Check each answer against its own UIN, clause and page.</li>
     <li>Show the supported wording or refer the question for review.</li></ol>
-    <p class="note">For amounts and dates, use the simulator to check a specific example.</p>`;
+    <hr><h3>Try a multi-part question</h3><div class="prompts">
+      ${["Compare all four plans on maturity, loans and surrender.","Monthly premium 20 din late hai. Grace aur revival kaise kaam karte hain?","चारों पॉलिसी में मृत्यु लाभ और दावा करने के लिए कौन से दस्तावेज़ चाहिए?"].map(q=>`<button data-retry="${escapeHTML(q)}">${escapeHTML(q)}${icon("arrow")}</button>`).join("")}</div>`;
 }
 async function connect() {
   if (!local) {
@@ -64,6 +70,7 @@ async function connect() {
 }
 
 function displayAnswer(input,result) {
+  if(result.kind==="explore")return reader.show(input,result);
   const supported=result.status==="supported";
   const source=result.source==="nova"?"Amazon Nova + policy rules":"Local policy rules";
   last=supported?{result,source}:null;
@@ -84,12 +91,14 @@ function displayAnswer(input,result) {
     <p class="checkline">${icon("check")} ${result.source==="nova"?"PDF excerpt verified for "+policy.uin:"Policy page and clause mapped"}</p>
     <p class="checkline">${icon("check")} Controlled wording used</p>
     <p class="note">Check the original wording and your schedule for individual eligibility.</p>`
-    :`<h2>Answer withheld</h2><p class="wording">Try a narrower question. Only a single supported clause match can produce a proof card.</p>
+    :`<h2>Answer withheld</h2><p class="wording">Name the policies and the benefits you want to compare, or use the policy selector to check a single plan.</p>
       <div class="prompts">${followUps[result.lang].map(q=>`<button data-retry="${escapeHTML(q)}">${icon("chat")}<span>${escapeHTML(q)}</span>${icon("arrow")}</button>`).join("")}</div>
       <div class="buttons">${action("library","Browse policy library","book")}</div>`;
 }
-function offlineAnswer(q,lang) {
-  return {...SabootQA.render(q,lang,undefined,policy.uin),source:"local"};
+function offlineAnswer(q,lang,compare) {
+  const request=SabootExplore.plan(q,policy.uin,compare);
+  if(request && !request.blocked) return {...reader.local(q,lang,request),source:"local"};
+  return {...SabootQA.render(q,lang,request?.blocked?{topic:"other"}:undefined,policy.uin),source:"local"};
 }
 function blockPrivate(input) {
   if (!SabootQA.sensitive(input)) return false;
@@ -112,9 +121,12 @@ async function verifiedExcerpt(result) {
   const hex=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,"0")).join("");
   return hex===SabootEvidence[policy.uin][result.id];
 }
-async function submitQuestion(input) {
+async function submitQuestion(input,compare) {
   if (busy || !input || blockPrivate(input)) return;
+  reader.reset();
+  pendingComparison=compare;
   const language=$("#locale").value;
+  const request=SabootExplore.plan(input,policy.uin,compare);
   last=null;
   busy=true;
   $("#send").disabled=true;
@@ -131,15 +143,23 @@ async function submitQuestion(input) {
       allowLocal=true;
       const response=await fetch("/api/ask",{
         method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({question:input,language,uin:policy.uin}),signal:AbortSignal.timeout(20000)
+        body:JSON.stringify({question:input,language,uin:policy.uin,compare}),signal:AbortSignal.timeout(20000)
       });
       allowLocal=response.status===429 || response.status===503;
       if (allowLocal) throw new Error("Nova is busy or the demo limit was reached. Try the local guide or come back later.");
       if (!response.ok) throw new Error("This question could not be checked. Please rephrase it.");
       result=await response.json();
-    } else result=offlineAnswer(input,language);
+    } else result=offlineAnswer(input,language,compare);
     // Discard any server prose that differs from the pinned browser catalogue.
-    if(result.status==="supported") {
+    if(result.kind==="explore") {
+      if(!request || request.blocked || (endpoint && result.source!=="nova")) throw new Error("The comparison failed the local policy check.");
+      const expected=reader.local(input,language,request);
+      if(JSON.stringify(result)!==JSON.stringify({...expected,source:result.source})) {
+        throw new Error("The comparison failed the local policy check.");
+      }
+      result={...expected,source:result.source};
+    } else if(result.status==="supported") {
+      if(request) throw new Error("The answer failed the local policy check.");
       const expected=SabootQA.render(input,language,undefined,policy.uin);
       if(expected.status!=="supported" || (endpoint && !(await verifiedExcerpt(result))) ||
          result.uin!==policy.uin || expected.id!==result.id || expected.page!==result.page || expected.text!==result.text) {
@@ -182,12 +202,12 @@ actions.restart=()=>{last=null; question.value=""; welcome(); question.focus();}
 actions.useOffline=()=>{
   const q=question.value.trim();
   if(!q || blockPrivate(q)) return;
-  displayAnswer(q,offlineAnswer(q,$("#locale").value));
+  displayAnswer(q,offlineAnswer(q,$("#locale").value,pendingComparison));
   question.value="";
 };
 sources.addEventListener("click",event=>{
   const retry=event.target.closest("[data-retry]");
-  if (!retry || busy) return;
+  if (!retry || busy || $("#send").disabled) return;
   submitQuestion(retry.dataset.retry);
   answerPane.scrollIntoView({block:"start"});
 });
