@@ -1,4 +1,4 @@
-# Saboot 1.2
+# Saboot 1.3
 
 [Open the live IdeationX demo](https://hapw2ntaal.execute-api.ap-south-1.amazonaws.com/)
 
@@ -8,12 +8,12 @@ Saboot is an independent explainer for four SBI Life policy versions. Select the
 
 | Product | UIN | Supported topics | Document |
 | --- | --- | --- | --- |
-| [Smart Shield Plus](https://hapw2ntaal.execute-api.ap-south-1.amazonaws.com/?uin=111N150V01) | 111N150V01 | 16, including life events, cover options, spouse and claims | [44 pages](https://www.sbilife.co.in/documents/d/sbil/policy-document-15) |
-| [Smart Platina Plus](https://hapw2ntaal.execute-api.ap-south-1.amazonaws.com/?uin=111N133V06) | 111N133V06 | Maturity, income, grace, loans, revival, riders | [76 pages](https://www.sbilife.co.in/documents/d/sbil/sbi-life-smart-platina-plus_v06_pol-doc_form-no-824_clean_-welcome-letter-cis-change-) |
-| [Saral Jeevan Bima](https://hapw2ntaal.execute-api.ap-south-1.amazonaws.com/?uin=111N128V02) | 111N128V02 | Waiting period, maturity, grace, loans, revival, policy copies | [40 pages](https://www.sbilife.co.in/documents/d/sbil/sbi-life-saral-jeevan-bima_v02_policy-document) |
-| [Smart Swadhan Supreme](https://hapw2ntaal.execute-api.ap-south-1.amazonaws.com/?uin=111N140V02) | 111N140V02 | Maturity, grace, loans, revival, riders | [41 pages](https://www.sbilife.co.in/documents/d/sbil/sbi-life-smart-swadhan-supreme-v02_policy-document) |
+| [Smart Shield Plus](https://hapw2ntaal.execute-api.ap-south-1.amazonaws.com/?uin=111N150V01) | 111N150V01 | 26, including life events, cover options and instalment payouts | [44 pages](https://www.sbilife.co.in/documents/d/sbil/policy-document-15) |
+| [Smart Platina Plus](https://hapw2ntaal.execute-api.ap-south-1.amazonaws.com/?uin=111N133V06) | 111N133V06 | 19, including income options and loan recovery | [76 pages](https://www.sbilife.co.in/documents/d/sbil/sbi-life-smart-platina-plus_v06_pol-doc_form-no-824_clean_-welcome-letter-cis-change-) |
+| [Saral Jeevan Bima](https://hapw2ntaal.execute-api.ap-south-1.amazonaws.com/?uin=111N128V02) | 111N128V02 | 16, including waiting period and cancellation value | [40 pages](https://www.sbilife.co.in/documents/d/sbil/sbi-life-saral-jeevan-bima_v02_policy-document) |
+| [Smart Swadhan Supreme](https://hapw2ntaal.execute-api.ap-south-1.amazonaws.com/?uin=111N140V02) | 111N140V02 | 18, including return of premium and surrender terms | [41 pages](https://www.sbilife.co.in/documents/d/sbil/sbi-life-smart-swadhan-supreme-v02_policy-document) |
 
-Use **Compare policy rules** on the Ask screen to see the four maturity and borrowing clauses with their own links. Questions use one plan at a time. Switching plans starts a fresh scenario. Return to a plan to see its saved cards. Earlier v1.1 cards remain under Smart Shield Plus.
+Use **Compare policies** to choose two to four plans and up to five topics. The interactive view uses verified local excerpts and works offline. Each entry gives the exact version and clause, with expandable wording and links to the PDF pages. A missing mapping leaves the benefit unresolved. **Download evidence** saves a standalone HTML report without the question. Switching plans starts a fresh simulator scenario. Return to a plan to see its saved cards.
 
 ## Run locally
 
@@ -30,17 +30,25 @@ Opening `index.html` directly selects the local guide. The simulator, rule check
 
 ## Try these examples
 
+- “Compare Smart Platina Plus vs Smart Swadhan Supreme at maturity for ₹5 lakh in total eligible premiums.”
+- “चारों पॉलिसी में मृत्यु लाभ और दावा करने के लिए कौन से दस्तावेज़ चाहिए?”
+- “Monthly premium 20 din late hai. Grace aur revival kaise kaam karte hain?”
+- “Compare all four plans on surrender, loans and free-look cancellation.”
 - “Does my cover automatically increase when I get married?”
 - “मासिक प्रीमियम २० दिन से बकाया है। क्या कवर चालू है?”
 - “Shaadi ke 7 mahine baad cover badhega kya?”
 
 ## How the governance check works
 
-The local Node server verifies all four PDF digests, page counts, UINs and mapped clause anchors at startup. The Lambda package extracts these pages during the build and checks the PDF digest, UIN, anchors and excerpt boundaries at cold start. A changed document requires reviewing its mappings before use. The local matcher selects a single relevant topic. Nova receives only that plan’s catalogue and evidence. Its response must contain exactly the expected UIN, topic and primary page. The server withholds unsupported, conflicting or malformed results. The client independently rebuilds supported wording from the same versioned catalogue before it enables a Proof Card.
+The local Node server verifies all four PDF digests, page counts, UINs and mapped clause anchors at startup. The Lambda package extracts these pages during the build and checks the PDF digest, UIN, anchors, excerpts and offline copies at cold start. A changed document requires reviewing its mappings before use.
+
+For the original single-topic flow, Nova must return the correct UIN, topic and page. For expanded and multi-part questions, local rules resolve the requested versions and topics. Nova reviews the question against bounded excerpts and must confirm the exact set of topic IDs. The server constructs the answers, calculations and complete excerpts from the pinned library. The browser rebuilds the report and rejects any disagreement, including a substituted quote or reordered policy. A refusal never releases a report.
 
 The browser also checks the returned excerpt against its own SHA-256 fingerprint for that UIN and topic. The `POST /api/ask` endpoint requires JSON such as `{"uin":"111N133V06","language":"auto","question":"Is there a maturity benefit?"}`. Missing and unknown UINs are rejected. Explicit conflicting product names and versions are referred before model invocation. Name detection is pattern-based and cannot recognise every spelling or product.
 
-The catalogue covers 33 product-specific topic mappings. It uses controlled answers and limited timing calculations. A topic match checks the clause mapping and wording, with individual eligibility and actual claim decisions left to SBI Life. The main simulator is a fictional policy with explicit assumptions. The separate AI governance tab checks an adviser draft against that scenario and only allows the exact controlled wording through.
+For an explicit comparison, add a `compare` array of two to four distinct supported UINs to the request. Alternatively name both products and ask to compare them, or use “all four”. The response for expanded questions contains `kind: "explore"`, with a row per topic and a cell per UIN. Each cell carries its own evidence or a missing marker.
+
+The catalogue covers 79 policy-specific mappings across 29 distinct topics. It uses controlled answers and limited calculations for deadlines, maturity premiums and borrowing ceilings. The main simulator is a fictional policy with explicit assumptions. The separate AI governance tab checks an adviser draft against that scenario and only allows the exact controlled wording through.
 
 The test corpus contains authored synthetic questions in three languages. Tests simulate the model response to exercise the release gate without credentials or network access. They measure regression coverage, not model accuracy. Live smoke tests should use a small selection of representative questions.
 
@@ -64,10 +72,12 @@ The public demo serves fictional scenarios over HTTPS through API Gateway and La
 
 Run `node deploy/smoke.mjs <origin>` for four hosted PDF comparisons and 35 API cases. Use the third argument `guards` for the nine refusal and privacy checks alone. Run the API and browser suites consecutively to avoid the shared gateway throttle. For the local server, use the third argument `original` or `new` to split the run and allow a minute between batches to respect the local limit. Run `node test/browser.mjs <origin>` with Chrome installed for the responsive browser walkthrough. Run `node test/plans-browser.mjs <origin>` to check all four products and simulate a substituted passage. Omit the origin on this last command for offline browser testing. The hosted commands make live calls and consume part of the allowance. Use `npm test` for offline checks.
 
+Run `node deploy/compare.mjs <origin>` for 13 multilingual comparison and safety checks. Run `node test/compare-browser.mjs <origin>` to check comparison filters, the report download, citations, mobile layout and rejection of a substituted excerpt. Omit the origin for an offline walkthrough without the simulated server response.
+
 ## AWS release
 
 Use an authorised AWS CLI profile and the Mumbai region. For a new environment, create a CloudFormation stack with `deploy/stack.yaml` and `CAPABILITY_IAM`. Wait for creation and read the URL output. The initial Lambda is a maintenance response. This stack uses the fixed function name `saboot-ideationx`. The application ZIP is released separately.
 
-For this stack, run `npm ci`, `npm test`, `npm run build`, then `aws lambda update-function-code --function-name saboot-ideationx --zip-file fileb://deploy/saboot.zip --region ap-south-1`. Wait for the function update and rerun all three hosted checks. The bundle includes only explicitly listed assets and code plus the extracted page text. The runtime supplies AWS SDK v3. To retire the public demo, delete the dedicated CloudFormation stack `saboot-ideationx` in Mumbai.
+For this stack, run `npm ci`, `npm test`, `npm run build`, then `aws lambda update-function-code --function-name saboot-ideationx --zip-file fileb://deploy/saboot.zip --region ap-south-1`. Wait for the function update and rerun the hosted checks. The bundle includes only explicitly listed assets and code plus the extracted page text. The runtime supplies AWS SDK v3. To retire the public demo, delete the dedicated CloudFormation stack `saboot-ideationx` in Mumbai.
 
 This is an independent public prototype for fictional questions. Personal policy status, underwriting and claim decisions require confirmation from SBI Life. A customer deployment would need separate access controls, privacy review and insurer validation.
