@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import quotes from "./quotes.js";
 import fingerprintsByTopic from "./evidence.js";
 import qa from "./answers.js";
+import wording from "./wording.js";
 
 const expected = "d68dde058962d0ba31e67ef09b68d1d31a9a5fede77964038e3f1025609c649b";
 const fingerprints={
@@ -40,7 +41,7 @@ export async function readPolicy(file, extracted, uin=qa.original) {
     throw new Error("Policy version mismatch. Review the new PDF and mappings before serving answers.");
   }
   const required=Object.fromEntries(Object.values(qa.catalogue(uin)).flatMap(t=>t.pages.map(n=>[n,["Page "+n+" of "+product.count]])));
-  const pages=extracted || await extractPages(bytes,required,product.count);
+  const pages=extracted || await extractPages(bytes,product.count);
   for (const [number, checks] of Object.entries(required)) {
     const compact=pages[number].replace(/\s/g,"").toLowerCase();
     for (const term of [uin, ...checks]) {
@@ -53,16 +54,18 @@ export async function readPolicy(file, extracted, uin=qa.original) {
     const digest=createHash("sha256").update(passage(pages,id,uin)).digest("hex");
     if(digest!==fingerprintsByTopic[uin][id] || quotes[uin][id]!==passage(pages,id,uin)) throw new Error("Policy excerpt mismatch: "+uin+" "+id);
   }
+  if(createHash("sha256").update(JSON.stringify(pages)).digest("hex")!==wording.pins[uin])
+    throw new Error("Policy page text mismatch for "+uin);
   return Object.freeze(pages);
 }
-async function extractPages(bytes,required,count) {
+async function extractPages(bytes,count) {
   const {getDocument}=await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = getDocument({data: new Uint8Array(bytes), verbosity: 0});
   const pdf = await task.promise;
   const pages = {};
   try {
     if(pdf.numPages!==count) throw new Error("Unexpected page count");
-    for (const number of Object.keys(required)) {
+    for (let number=1;number<=count;number++) {
       const page = await pdf.getPage(Number(number));
       const content = await page.getTextContent();
       const text = content.items.map(item => item.str).join(" ").replace(/\s+/g, " ");

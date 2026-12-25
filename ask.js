@@ -36,7 +36,7 @@ function welcome() {
   answerPane.innerHTML = `<div class="welcome">
     <div class="art ${shieldPlan?"marriage":"premium"}"></div>
     <h2>What would you like to know?</h2>
-    <p>Ask about ${policy.label} or name two plans to compare.</p></div>
+    <p>Ask about all ${policy.count} pages of ${policy.label} or name plans to compare.</p></div>
     <button class="open-study" data-action="comparePlans">${icon("sliders")} Compare policies <small>4 plans · ${Object.keys(SabootExplore.labels).length} topics</small>${icon("arrow")}</button>
     <div class="prompts">${suggestions.map(([symbol,label],i)=>`<button data-question="${i}">${icon(symbol)}<span>${label}</span>${icon("arrow")}</button>`).join("")}</div>`;
   sources.innerHTML = `<div class="row"><h2>Policy source</h2>${icon("book")}</div>
@@ -47,7 +47,7 @@ function welcome() {
     <li>Check each answer against its own UIN, clause and page.</li>
     <li>Show the supported wording or refer the question for review.</li></ol>
     <hr><h3>Try a multi-part question</h3><div class="prompts">
-      ${["Compare all four plans on maturity, loans and surrender.","Monthly premium 20 din late hai. Grace aur revival kaise kaam karte hain?","चारों पॉलिसी में मृत्यु लाभ और दावा करने के लिए कौन से दस्तावेज़ चाहिए?"].map(q=>`<button data-retry="${escapeHTML(q)}">${escapeHTML(q)}${icon("arrow")}</button>`).join("")}</div>`;
+      ${["Compare all four policies on charges for a duplicate physical copy.","Compare all four plans on maturity, loans and surrender.","Monthly premium 20 din late hai. Grace aur revival kaise kaam karte hain?","चारों पॉलिसी में मृत्यु लाभ और दावा करने के लिए कौन से दस्तावेज़ चाहिए?"].slice(endpoint||!local?0:1).map(q=>`<button data-retry="${escapeHTML(q)}">${escapeHTML(q)}${icon("arrow")}</button>`).join("")}</div>`;
 }
 async function connect() {
   if (!local) {
@@ -63,6 +63,7 @@ async function connect() {
     } catch { endpoint=false; }
   }
   if (!endpoint) {
+    $(".full-check").hidden=true;
     $("#connection").textContent="Local policy guide";
     $("#privacy").textContent="Local mode uses the built-in policy guide. Questions stay in this browser.";
   }
@@ -126,6 +127,8 @@ async function submitQuestion(input,compare) {
   reader.reset();
   pendingComparison=compare;
   const language=$("#locale").value;
+  const full=endpoint && $("#wording").checked;
+  $("#wording").disabled=true;
   const request=SabootExplore.plan(input,policy.uin,compare);
   last=null;
   busy=true;
@@ -143,7 +146,7 @@ async function submitQuestion(input,compare) {
       allowLocal=true;
       const response=await fetch("/api/ask",{
         method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({question:input,language,uin:policy.uin,compare}),signal:AbortSignal.timeout(20000)
+        body:JSON.stringify({question:input,language,uin:policy.uin,compare,full}),signal:AbortSignal.timeout(20000)
       });
       allowLocal=response.status===429 || response.status===503;
       if (allowLocal) throw new Error("Nova is busy or the demo limit was reached. Try the local guide or come back later.");
@@ -151,7 +154,14 @@ async function submitQuestion(input,compare) {
       result=await response.json();
     } else result=offlineAnswer(input,language,compare);
     // Discard any server prose that differs from the pinned browser catalogue.
-    if(result.kind==="explore") {
+    if(result.kind==="wording"){
+      const verified=await WordingUI.verify(input,compare,full,result);
+      WordingUI.show(input,language,verified);
+      question.value="";
+      return;
+    } else if((full||SabootWording.scope(input,policy.uin,compare,false)) && endpoint && result.status==="supported"){
+      throw new Error("The answer failed the local policy check.");
+    } else if(result.kind==="explore") {
       if(!request || request.blocked || (endpoint && result.source!=="nova")) throw new Error("The comparison failed the local policy check.");
       const expected=reader.local(input,language,request);
       if(JSON.stringify(result)!==JSON.stringify({...expected,source:result.source})) {
@@ -174,6 +184,7 @@ async function submitQuestion(input,compare) {
     answerPane.innerHTML=`<h3>Answer unavailable</h3><p class="wording" role="alert">${escapeHTML(error.message)}</p>
       <div class="buttons">${allowLocal?action("useOffline","Check locally","book"):""}${action("restart","Start over","reset","link")}</div>`;
   } finally {
+    $("#wording").disabled=false;
     busy=false;
     $("#send").disabled=false;
     $("#send").innerHTML="Ask Saboot "+icon("arrow");
@@ -198,7 +209,7 @@ actions.tryEvent=()=>{
   changePage("simulator");
   toast("Illustrative inputs loaded. Set your own dates and amounts.");
 };
-actions.restart=()=>{last=null; question.value=""; welcome(); question.focus();};
+actions.restart=()=>{last=null; question.value=""; $("#wording").checked=false; welcome(); question.focus();};
 actions.useOffline=()=>{
   const q=question.value.trim();
   if(!q || blockPrivate(q)) return;

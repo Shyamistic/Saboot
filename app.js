@@ -275,7 +275,7 @@ function storeCard(card) {
 }
 function proofLines(c) {
   return [c.result.text,c.comparison,c.documents?"Evidence required · "+c.documents:"",c.notes,
-    "Part C · "+c.result.ref+" · "+(c.result.pages?.length>1?"pages "+c.result.pages.join(", "):"page "+c.result.page)+" · "+c.version,
+    (c.result.wording?"Policy wording · ":"Part C · ")+c.result.ref+" · "+(c.result.pages?.length>1?"pages "+c.result.pages.join(", "):"page "+c.result.page)+" · "+c.version,
     c.check+" · Illustrative only. Confirm details with SBI Life."].filter(Boolean);
 }
 function cardDate(c) {

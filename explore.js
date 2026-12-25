@@ -159,6 +159,6 @@ const SabootExplore=(()=>{
     })}));
     return {kind:"explore",status:"supported",lang,uins:request.uins,rows};
   }
-  return {plan,build,labels,identify,scope,all};
+  return {plan,build,labels,identify,scope,blocked,all};
 })();
 if(typeof module!=="undefined") module.exports=SabootExplore;
