@@ -31,6 +31,8 @@ test("unmapped policy wording resolves independently by policy and page",()=>{
   }
   const q="How many witnesses must sign an assignment?";
   assert.ok(w.shortlist(w.scope(q,uin,undefined,true),library)[0].options.some(o=>o.page===36));
+  const defs=w.shortlist(w.scope("What is an endorsement?",uin),library)[0];
+  assert.deepEqual(defs.options.map(o=>o.ref),["§ 16"]);
 });
 test("wrong versions, private data, unsafe requests and tables cannot invoke Nova in wording mode",async()=>{
   let calls=0;

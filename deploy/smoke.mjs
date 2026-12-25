@@ -6,7 +6,7 @@ const base=new URL(process.argv[2]).origin;
 const library=await readLibrary();
 const status=await (await fetch(base+"/api/status")).json();
 assert.deepEqual(status.uins,Object.keys(qa.products));
-assert.equal(status.version,"1.3.0");
+assert.equal(status.version,"1.4.0");
 
 const {createHash}=await import("node:crypto");
 const {readFile}=await import("node:fs/promises");

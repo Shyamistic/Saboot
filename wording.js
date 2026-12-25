@@ -73,7 +73,14 @@ const SabootWording = (function(qa,x){
     const weight=t=>Math.log(1+rows.length/(df.get(t)||1));
     const anchor=terms.filter(t=>df.has(t)).sort((a,b)=>weight(b)-weight(a))[0];
     if(!anchor || (terms.length===1 && df.get(anchor)>rows.length*.15))return [];
-    return rows.map(r=>{
+    // A definition request should not compete with provisions that just
+    // mention that term. Match the heading before "is" or "means" exactly.
+    const definitions=rows.filter(r=>{
+      const head=r.excerpt.match(/^\d+\. ([A-Za-z -]{3,55}?) (?:is|means) /);
+      return head && words(head[1]).join(" ")===terms.join(" ");
+    });
+    const pool=definitions.length && /what is|define|means?|definition|matlab|क्या है|kya hai/.test(rest)?definitions:rows;
+    return pool.map(r=>{
       const hits=terms.filter(w=>r.terms.includes(w));
       const score=(hits.length>=2||hits.includes(anchor)) ?
         hits.reduce((n,t)=>n+weight(t),0)/Math.pow(1+r.excerpt.length/500,.35):0;
