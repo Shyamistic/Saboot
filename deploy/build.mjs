@@ -9,7 +9,7 @@ const files={
   "index.mjs":await readFile("deploy/index.mjs"),
   "pages.json":Buffer.from(JSON.stringify(await readLibrary()))
 };
-for (const path of [...assets,"service.mjs","grounding.mjs"]) files[path]=await readFile(path);
+for (const path of [...assets,"service.mjs","grounding.mjs","study.mjs"]) files[path]=await readFile(path);
 const zip=zipSync(files,{level:6});
 await writeFile("deploy/saboot.zip",zip);
 console.log("Lambda package",zip.length,"bytes",Object.keys(files));
